@@ -47,6 +47,9 @@ import { AdminWithdrawalsView } from './components/AdminWithdrawals';
 import { AdminKpisView } from './components/AdminKpis';
 import { AdminAuditView } from './components/AdminAudit';
 import { useRecurringWithdrawals } from './services/recurringWithdrawalsCloud';
+import { useSpecialInvestments } from './services/specialInvestmentsCloud';
+import { AdminSpecialInvestmentsView } from './components/AdminSpecialInvestments';
+import { toFirestoreSpecialState } from './utils/specialInvestments';
 import { getPendingOccurrences, toIso } from './utils/recurringWithdrawals';
 import { PublicationCheckDialog } from './components/PublicationCheckDialog';
 import { buildPublicationCheck, type PublicationCheck, type PublishedReport } from './utils/publicationCheck';
@@ -96,6 +99,7 @@ const BACKUP_VIEW = 'BACKUP_VIEW';
 const FISCAL_VIEW = 'FISCAL_VIEW';
 const RETIRADAS_VIEW = 'RETIRADAS_VIEW';
 const KPIS_VIEW = 'KPIS_VIEW';
+const ESPECIALES_VIEW = 'ESPECIALES_VIEW';
 const AUDIT_VIEW = 'AUDIT_VIEW';
 const CONTACTS_REVISION_STORAGE_KEY = 'portfolio-contacts-revision';
 const createLocalRevision = () => `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -4180,6 +4184,19 @@ export default function App() {
   const isPrimaryAdmin = currentUserEmail === 'jibiza90@gmail.com';
   // Retiradas fijas: lista del admin y cuantas hay pendientes (hoy, atrasadas u otra cantidad).
   const recurringWithdrawals = useRecurringWithdrawals(portfolioInitialized);
+  // Inversiones especiales: lista del admin y su version (para saber si hay algo pendiente de publicar).
+  const specialInvestments = useSpecialInvestments(portfolioInitialized);
+  const specialRevision = useMemo(() => {
+    if (!specialInvestments.state.investments.length) return '';
+    const text = JSON.stringify(toFirestoreSpecialState(specialInvestments.state));
+    let hash = 5381;
+    for (let index = 0; index < text.length; index += 1) hash = ((hash * 33) ^ text.charCodeAt(index)) >>> 0;
+    return `esp-${hash.toString(36)}-${text.length}`;
+  }, [specialInvestments.state]);
+  const specialClients = useMemo(
+    () => CLIENTS.filter((client) => client.id !== 'client-demo').map((client) => ({ id: client.id, label: getClientDisplayName(client.id, contacts) })),
+    [contacts]
+  );
   const realMovementsByClient = useMemo(
     () => Object.fromEntries(Object.entries(movementsByClient).filter(([clientId]) => !isDemoClient(clientId))),
     [movementsByClient]
@@ -4192,6 +4209,7 @@ export default function App() {
   const publicationPending = publicationState
     ? publicationState.revision !== portfolioRevision ||
       publicationState.contactsRevision !== contactsRevision ||
+      (specialInvestments.loaded && (publicationState.specialRevision ?? '') !== specialRevision) ||
       (publicationState.payloadVersion ?? 0) < CLIENT_PUBLICATION_PAYLOAD_VERSION
     : false;
 
@@ -4325,7 +4343,8 @@ export default function App() {
         CLIENTS,
         state.monthlyHistoryByClient,
         contacts,
-        { revision: state.revision, contactsRevision }
+        { revision: state.revision, contactsRevision, specialRevision },
+        specialInvestments.state
       );
       setPublicationState(published);
       setPublishCheckOpen(false);
@@ -4650,6 +4669,12 @@ export default function App() {
           Ingresos y retiradas {recurringPendingCount > 0 ? `(${recurringPendingCount})` : ''}
         </button>
         <button
+          className={clsx('side-link', activeView === ESPECIALES_VIEW && 'active')}
+          onClick={() => { setActiveView(ESPECIALES_VIEW); setMenuOpen(false); }}
+        >
+          Inversiones especiales
+        </button>
+        <button
           className={clsx('side-link', activeView === KPIS_VIEW && 'active')}
           onClick={() => { setActiveView(KPIS_VIEW); setMenuOpen(false); }}
         >
@@ -4848,6 +4873,13 @@ export default function App() {
           onUpdate={recurringWithdrawals.update}
           error={recurringWithdrawals.error}
         />
+      ) : activeView === ESPECIALES_VIEW ? (
+        <AdminSpecialInvestmentsView
+          clients={specialClients}
+          state={specialInvestments.state}
+          onUpdate={specialInvestments.update}
+          error={specialInvestments.error}
+        />
       ) : activeView === AUDIT_VIEW ? (
         <AdminAuditView
           clients={kpiClients}
@@ -4864,6 +4896,7 @@ export default function App() {
           monthlyHistoryByClient={monthlyHistoryByClient}
           recurring={recurringWithdrawals.state}
           contacts={contacts}
+          special={specialInvestments.state}
         />
       ) : activeView === INFORMES_VIEW ? (
         <InformesView contacts={contacts} />

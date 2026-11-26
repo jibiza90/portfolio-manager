@@ -1,5 +1,5 @@
 import { Movement, MonthlyHistoryEntry, PersistedState, PortfolioSnapshot } from '../types';
-import { isDemoClient } from '../constants/clients';
+import { hasSpecialInvestments, isDemoClient } from '../constants/clients';
 import { auth, db, firebase, firebaseConfig, functions } from './firebaseApp';
 import { buildClientReportData, toClientReportPayload, type ClientContactInfo } from '../utils/clientReport';
 import { getDominantMonthlyReturn } from '../utils/monthlyHistory';
@@ -9,6 +9,12 @@ import {
 } from '../utils/initialClientPosition';
 import { buildPendingCashMovements } from '../utils/pendingCashMovements';
 import { StaleWriteConflictError } from './writeConflict';
+import {
+  buildClientSpecialInvestments,
+  EMPTY_SPECIAL_STATE,
+  type ClientSpecialInvestment,
+  type SpecialInvestmentsState
+} from '../utils/specialInvestments';
 
 const DOC_PATH = 'portfolio/state';
 const PUBLICATION_DOC_PATH = 'portfolio/client-publication';
@@ -79,7 +85,8 @@ const buildClientOverview = (
   clientName: string,
   monthlyHistory: Record<string, MonthlyHistoryEntry>,
   contact?: ClientContactInfo,
-  generalReferenceMonthly?: GeneralReferenceMonth[]
+  generalReferenceMonthly?: GeneralReferenceMonth[],
+  specialInvestments?: ClientSpecialInvestment[]
 ) => {
   const localContact = contact ?? readLocalContacts()[clientId];
   const displayName = contactFullName(localContact) || clientName;
@@ -98,6 +105,8 @@ const buildClientOverview = (
     report: report ? toClientReportPayload(report) : null,
     showContributionJourney: localContact?.showContributionJourney === true,
     ...(generalReferenceMonthly?.length ? { generalReferenceMonthly } : {}),
+    // Inversiones especiales del cliente (sin % de comision ni rentabilidad). Lista vacia si no tiene.
+    specialInvestments: specialInvestments ?? [],
     updatedAt: Date.now()
   };
 };
@@ -134,6 +143,8 @@ export interface ClientPublicationState {
   publishedAt: number;
   publishedBy?: string;
   payloadVersion?: number;
+  // Version de las inversiones especiales publicada ('' si no hay ninguna).
+  specialRevision?: string;
 }
 
 export const fetchClientContributionJourneyVisibility = async (clientId: string): Promise<boolean | null> => {
@@ -204,11 +215,13 @@ export const publishClientOverviews = async (
   clients: Array<{ id: string; name: string }>,
   monthlyHistoryByClient: Record<string, Record<string, MonthlyHistoryEntry>>,
   contacts: Record<string, ClientContactInfo> = readLocalContacts(),
-  publication: { revision: string; contactsRevision: string }
+  publication: { revision: string; contactsRevision: string; specialRevision?: string },
+  specialState: SpecialInvestmentsState = EMPTY_SPECIAL_STATE
 ): Promise<ClientPublicationState> => {
   const publishedAt = Date.now();
   const publicationState: ClientPublicationState = {
     ...publication,
+    specialRevision: publication.specialRevision ?? '',
     publishedAt,
     publishedBy: auth.currentUser?.uid ?? '',
     payloadVersion: CLIENT_PUBLICATION_PAYLOAD_VERSION
@@ -260,7 +273,8 @@ export const publishClientOverviews = async (
       displayName,
       monthlyHistoryByClient[client.id] ?? {},
       effectiveContact,
-      client.id === GENERAL_REFERENCE_CLIENT_ID ? generalReferenceMonthly : undefined
+      client.id === GENERAL_REFERENCE_CLIENT_ID ? generalReferenceMonthly : undefined,
+      hasSpecialInvestments(client.id) ? buildClientSpecialInvestments(specialState, client.id) : []
     ));
   });
   accessProfiles.docs.forEach((profileDoc) => {
@@ -335,6 +349,8 @@ export const syncInitialClientOverviews = async (
     batch.set(docRef, {
       clientId: client.id,
       clientName: displayName,
+      // Se conservan las inversiones especiales ya publicadas.
+      ...(Array.isArray(existing?.specialInvestments) ? { specialInvestments: existing.specialInvestments } : {}),
       publicationMode: INITIAL_CLIENT_PUBLICATION_MODE,
       initialPosition: position,
       report: null,

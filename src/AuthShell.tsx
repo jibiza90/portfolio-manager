@@ -3,7 +3,8 @@ import { ReportView, type PendingCashMovement } from './components/ReportView';
 import { TextSizeControl, useTextSize } from './components/TextSizeControl';
 import { FullscreenButton } from './components/FullscreenButton';
 import { LegalPrivacyNotice } from './components/LegalPrivacyNotice';
-import { CLIENTS, DEMO_CLIENT_ID, hasLanguageChoice, hasNewReportFeatures, isDemoClient } from './constants/clients';
+import { CLIENTS, DEMO_CLIENT_ID, hasLanguageChoice, hasNewReportFeatures, hasSpecialInvestments, isDemoClient } from './constants/clients';
+import { sanitizeClientSpecialInvestments } from './utils/specialInvestments';
 import { formatDay, formatMonth } from './utils/dateLabels';
 import { LangProvider, localeOf, translate, useLang, type T } from './i18n';
 import { LanguageGate, LanguageSwitch, useClientLanguage } from './components/LanguageChoice';
@@ -85,6 +86,8 @@ interface ClientOverview {
   pendingCashMovements?: PendingCashMovement[];
   pendingCashUpdatedAt?: number;
   showContributionJourney?: boolean;
+  // Inversiones especiales publicadas para este cliente.
+  specialInvestments?: unknown;
   updatedAt: number;
   rows?: Array<{
     iso: string;
@@ -2608,6 +2611,7 @@ const ClientPortal = ({
             <React.Suspense fallback={<p style={{ color: palette.muted }}>{t('Preparando el informe...')}</p>}>
               <AnnualReturnsPanel
                 source={report}
+                special={hasSpecialInvestments(clientId) ? sanitizeClientSpecialInvestments(overview?.specialInvestments) : []}
                 commissions={fiscalCommissions}
                 holderName={headerName}
                 clientCode={loginId ?? clientId}
@@ -2682,6 +2686,7 @@ const ClientPortal = ({
             downloadSignal={reportDownloadSignal}
             generalReferenceMonthly={overview?.generalReferenceMonthly}
             pendingCashMovements={pendingCashMovements}
+            specialInvestments={hasSpecialInvestments(clientId) ? sanitizeClientSpecialInvestments(overview?.specialInvestments) : []}
             onDownloaded={trackClientPdfDownload}
             analyticsEnabled={analyticsReady}
             onAnalyticsEvent={trackClientUsage}
@@ -2797,6 +2802,7 @@ const AdminClientReportPreview = ({
             reportData={reportData}
             generalReferenceMonthly={overview?.generalReferenceMonthly}
             pendingCashMovements={pendingCashMovements}
+            specialInvestments={sanitizeClientSpecialInvestments(overview?.specialInvestments)}
           />
         ) : null}
       </div>

@@ -4,6 +4,7 @@ import { ReportView } from '../../src/components/ReportView';
 import type { ReportData } from '../../src/services/reportLinks';
 import { LangProvider, translate, type Lang } from '../../src/i18n';
 import { LanguageGate, LanguageSwitch } from '../../src/components/LanguageChoice';
+import type { ClientSpecialInvestment } from '../../src/utils/specialInvestments';
 
 const chartMonths = [
   { month: 'Mar 2025', balance: 49200, profit: 1200, profitPct: 2.5 },
@@ -88,7 +89,13 @@ export const mountReportView = (
 };
 
 // Informe en el idioma pedido (datos inventados de la prueba).
-export const mountReportViewInLang = (lang: Lang, monthCount = 13, clientId = 'client-001', showContributionJourney = true) => {
+// Inversiones especiales inventadas: una cerrada (con comision) y otra abierta.
+export const SAMPLE_SPECIAL: ClientSpecialInvestment[] = [
+  { id: 'esp-2', name: 'Oportunidad abril 2026', startIso: '2026-04-02', amount: 8000, status: 'open' },
+  { id: 'esp-1', name: 'Caída marzo 2026', startIso: '2026-03-09', amount: 10000, status: 'closed', closeIso: '2026-03-27', profit: 1000, commission: 80, netProfit: 920, returned: 10920 }
+];
+
+export const mountReportViewInLang = (lang: Lang, monthCount = 13, clientId = 'client-001', showContributionJourney = true, specialInvestments: ClientSpecialInvestment[] = []) => {
   const root = document.getElementById('root');
   if (!root) throw new Error('Missing root element');
   root.innerHTML = '';
@@ -99,6 +106,7 @@ export const mountReportViewInLang = (lang: Lang, monthCount = 13, clientId = 'c
       <ReportView
         reportData={{ ...reportData, clientId, showContributionJourney }}
         pendingCashMovements={[{ iso: '2026-04-10', type: 'increment', amount: 15000 }]}
+        specialInvestments={specialInvestments}
       />
     </LangProvider>
   );

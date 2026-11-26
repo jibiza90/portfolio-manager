@@ -12,20 +12,20 @@ import { formatLongDay } from '../utils/dateLabels';
 
 // Justificante de cada aportacion o retirada: version extendida (A4) y resumida (un tercio de A4).
 
-type ReceiptFormat = 'extended' | 'compact';
+export type ReceiptFormat = 'extended' | 'compact';
 
-const SIZES: Record<ReceiptFormat, { width: number; height: number }> = {
+export const SIZES: Record<ReceiptFormat, { width: number; height: number }> = {
   extended: { width: 794, height: 1123 },
   compact: { width: 794, height: 374 }
 };
 
 const amountFormat = esNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const eur = (value: number) => `${amountFormat.format(Math.abs(value)).replace(/^(\d{1,3})(\d{3})(?=,)/, '$1.$2')} €`;
-const shortDate = (iso: string) => {
+export const eur = (value: number) => `${amountFormat.format(Math.abs(value)).replace(/^(\d{1,3})(\d{3})(?=,)/, '$1.$2')} €`;
+export const shortDate = (iso: string) => {
   const [year, month, day] = iso.split('-');
   return `${day}/${month}/${year}`;
 };
-const todayLabel = (date: Date) => date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+export const todayLabel = (date: Date) => date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 interface DocProps {
   receipt: MovementReceiptData;
@@ -34,7 +34,7 @@ interface DocProps {
   issuedAt: Date;
 }
 
-const Marks: React.FC = () => {
+export const Marks: React.FC = () => {
   const { t } = useLang();
   return <div className="mr-marks"><img src={sealUrl} alt={t('Sello de JIGSA Capital Brokering')} /><img src={signatureUrl} alt={t('Firma')} /></div>;
 };
@@ -173,7 +173,7 @@ export const CompactReceipt = React.forwardRef<HTMLDivElement, DocProps>(({ rece
 });
 CompactReceipt.displayName = 'CompactReceipt';
 
-const exportReceipt = async (page: HTMLElement, format: ReceiptFormat, filename: string) => {
+export const exportReceipt = async (page: HTMLElement, format: ReceiptFormat, filename: string) => {
   const [{ jsPDF }, html2canvasModule] = await Promise.all([import('jspdf'), import('html2canvas')]);
   const html2canvas = html2canvasModule.default;
   await document.fonts?.ready;

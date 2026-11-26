@@ -305,3 +305,34 @@
   border-color: #bbf7d0;
   background: #f0fdf4;
 }
+
+/* Selector Fondo / Inversiones especiales. */
+.kp-mode {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-self: start;
+  padding: 4px;
+  border: 1px solid #d7d2c8;
+  border-radius: 10px;
+  background: #fbfaf7;
+}
+
+.kp-mode button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: #5f5a52;
+  cursor: pointer;
+}
+
+.kp-mode button.is-active {
+  background: #fff;
+  color: #1f1d1b;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}

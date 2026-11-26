@@ -1,0 +1,75 @@
+/* Pestaña "Inversiones especiales" del admin (usa tambien los estilos de AdminWithdrawals.css). */
+.si-root h2 {
+  margin: 0;
+}
+
+.si-form {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.si-participants {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+}
+
+.si-participants-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5f5a52;
+}
+
+.si-participant {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.si-add-client {
+  justify-self: start;
+}
+
+.si-item {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid #e6e1d8;
+}
+
+.si-item:first-of-type {
+  border-top: 0;
+}
+
+.si-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.si-item-head > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.si-item-head > div:first-child span {
+  color: #5f5a52;
+  font-size: 13px;
+}
+
+.si-close {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #d7d2c8;
+  border-radius: 10px;
+  background: #faf8f4;
+}
+
+@media (max-width: 640px) {
+  .si-participant {
+    grid-template-columns: 1fr;
+  }
+}

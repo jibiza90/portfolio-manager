@@ -585,5 +585,29 @@ export const CA: Record<string, string> = {
   'Ahora se calcula sobre todo lo que has aportado:': 'Ara es calcula sobre tot allò que has aportat:',
   'Tu dinero y tu beneficio no cambian: sigues teniendo': 'Els teus diners i el teu benefici no canvien: continues tenint',
   'de beneficio.': 'de benefici.',
-  'Entendido': 'Entesos'
+  'Entendido': 'Entesos',
+
+  // --- Inversiones especiales ---
+  'Qué quieres ver': 'Què vols veure',
+  'Mi cuenta': 'El meu compte',
+  'Inversión especial': 'Inversió especial',
+  'Inversiones especiales': 'Inversions especials',
+  'En curso': 'En curs',
+  'Finalizada': 'Finalitzada',
+  'Fecha de entrada': 'Data d\'entrada',
+  'Fecha de devolución': 'Data de devolució',
+  'Lo que se te ha devuelto': 'El que se t\'ha retornat',
+  'Total devuelto': 'Total retornat',
+  'Devolución': 'Devolució',
+  'Aportaciones y devoluciones': 'Aportacions i devolucions',
+  'Aportación · Inversión especial': 'Aportació · Inversió especial',
+  'Devolución · Inversión especial': 'Devolució · Inversió especial',
+  'Justificante de la aportación': 'Justificant de l\'aportació',
+  'Justificante de la devolución': 'Justificant de la devolució',
+  'Justificante de devolución': 'Justificant de devolució',
+  'Justificante de la devolución del {fecha}': 'Justificant de la devolució del {fecha}',
+  'Aportación a la inversión especial': 'Aportació a la inversió especial',
+  'Devolución de la inversión especial': 'Devolució de la inversió especial',
+  'Con el detalle de la operación.': 'Amb el detall de l\'operació.',
+  'Incluye {importe} de beneficio de inversiones especiales.': 'Inclou {importe} de benefici d\'inversions especials.'
 };

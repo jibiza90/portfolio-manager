@@ -56,6 +56,26 @@ test('every Catalan translation is spelled correctly and keeps its variables', a
   expect(problems).toEqual([]);
 });
 
+// Todo texto que pasa por t('...') en el area de cliente tiene que tener su traduccion.
+test('every text shown to clients has its Catalan translation', async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'ipad-mini', 'No depende de la pantalla.');
+  const files = [
+    'src/AuthShell.tsx',
+    ...fs.readdirSync(path.join(process.cwd(), 'src/components')).filter((name) => name.endsWith('.tsx')).map((name) => `src/components/${name}`)
+  ];
+  const missing: string[] = [];
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
+    if (!/useLang|translate\(/.test(source)) continue;
+    // Llamadas t('texto') o t('texto', {...}) con el texto escrito directamente.
+    for (const match of source.matchAll(/\bt\(\s*'((?:[^'\\]|\\.)*)'/g)) {
+      const key = match[1].replace(/\\'/g, "'").replace(/\\u00a0/g, ' ');
+      if (!(key in CA)) missing.push(`${file}: ${key}`);
+    }
+  }
+  expect([...new Set(missing)]).toEqual([]);
+});
+
 test('Catalan dates and apostrophes', async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'ipad-mini', 'No depende de la pantalla.');
   expect(formatChartMonth('Dic 2025', 'ca')).toBe('Des 2025');

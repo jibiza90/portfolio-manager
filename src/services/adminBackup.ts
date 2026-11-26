@@ -75,6 +75,7 @@ export const createAndDownloadAdminBackup = async (localData: AdminBackupLocalDa
     remotePortfolioDoc,
     clientPublicationDoc,
     recurringWithdrawalsDoc,
+    specialInvestmentsDoc,
     accessProfilesSnapshot,
     clientOverviewsSnapshot,
     archivedClientsSnapshot,
@@ -86,6 +87,7 @@ export const createAndDownloadAdminBackup = async (localData: AdminBackupLocalDa
     db.doc('portfolio/state').get(),
     db.doc('portfolio/client-publication').get(),
     db.doc('portfolio/recurring-withdrawals').get(),
+    db.doc('portfolio/special-investments').get(),
     db.collection('access_profiles').get(),
     db.collection('portfolio_client_overviews').get(),
     db.collection('portfolio_archived_clients').get(),
@@ -162,6 +164,7 @@ export const createAndDownloadAdminBackup = async (localData: AdminBackupLocalDa
       portfolioState: serialiseDoc(remotePortfolioDoc),
       clientPublication: serialiseDoc(clientPublicationDoc),
       recurringWithdrawals: serialiseDoc(recurringWithdrawalsDoc),
+      specialInvestments: serialiseDoc(specialInvestmentsDoc),
       accessProfiles: serialiseSnapshot(accessProfilesSnapshot),
       clientOverviews: serialiseSnapshot(clientOverviewsSnapshot),
       archivedClients: serialiseSnapshot(archivedClientsSnapshot),
@@ -303,6 +306,10 @@ export const parseAdminBackup = (text: string): AdminBackupRestorePlan => {
   // Retiradas fijas (copias antiguas no las tienen).
   if (isRecord(firestore.recurringWithdrawals) && isRecord(firestore.recurringWithdrawals.data)) {
     coreWrites.push({ path: 'portfolio/recurring-withdrawals', data: firestore.recurringWithdrawals.data });
+  }
+  // Inversiones especiales (copias antiguas no las tienen).
+  if (isRecord(firestore.specialInvestments) && isRecord(firestore.specialInvestments.data)) {
+    coreWrites.push({ path: 'portfolio/special-investments', data: firestore.specialInvestments.data });
   }
   coreWrites.push(...rowsToWrites(firestore.accessProfiles));
   coreWrites.push(...rowsToWrites(firestore.clientOverviews));

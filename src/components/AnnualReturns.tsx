@@ -11,8 +11,10 @@ import {
   type AnnualMonthInput,
   type AnnualMovementInput,
   type AnnualReport,
+  type AnnualSpecialInput,
   type WithdrawnMethod
 } from '../utils/annualReturns';
+import type { ClientSpecialInvestment } from '../utils/specialInvestments';
 import './AnnualReturns.css';
 import { esNumberFormat, NUMBER_LOCALE, withGrouping } from '../utils/format';
 import { formatLongDate, formatLongDay, formatMonth, formatMonthInSentence } from '../utils/dateLabels';
@@ -83,13 +85,17 @@ interface DocumentProps {
 export const AnnualReturnsDocument = React.forwardRef<HTMLDivElement, DocumentProps>(({ report, holderName, clientCode, documentNumber, issuedAt }, ref) => {
   const { t, lang } = useLang();
   const rows = report.mode === 'all' ? report.monthRows : report.withdrawals;
+  // La tabla de inversiones especiales va en la ultima pagina: le deja sitio.
+  const specialSpace = report.specialRows.length ? report.specialRows.length + 3 : 0;
+  const singlePageRows = Math.max(0, SINGLE_PAGE_ROWS - specialSpace);
+  const lastPageRows = Math.max(4, LAST_PAGE_ROWS - specialSpace);
   const chunks: Array<typeof rows> = [];
-  if (rows.length <= SINGLE_PAGE_ROWS) {
+  if (rows.length <= singlePageRows) {
     chunks.push(rows);
   } else {
     chunks.push(rows.slice(0, FIRST_PAGE_ROWS) as typeof rows);
     const rest = rows.slice(FIRST_PAGE_ROWS) as typeof rows;
-    while (rest.length > LAST_PAGE_ROWS) chunks.push(rest.splice(0, MIDDLE_PAGE_ROWS) as typeof rows);
+    while (rest.length > lastPageRows) chunks.push(rest.splice(0, MIDDLE_PAGE_ROWS) as typeof rows);
     chunks.push(rest);
   }
   const total = chunks.length;
@@ -144,6 +150,7 @@ export const AnnualReturnsDocument = React.forwardRef<HTMLDivElement, DocumentPr
                     <span>{headlineLabel(report, t)}</span>
                     <strong>{eur(report.headline)}</strong>
                     <p>{t('Criterio elegido por el titular:')} {criterionText(report, t)}</p>
+                    {report.specialRows.length ? <p>{t('Incluye {importe} de beneficio de inversiones especiales.', { importe: eur(report.specialNetProfit) })}</p> : null}
                   </div>
                   <dl className="ar-strip">
                     <div><dt>{t('Saldo al 1 de enero de {anio}', { anio: report.year })}</dt><dd>{eur(report.startBalance)}</dd></div>
@@ -157,6 +164,18 @@ export const AnnualReturnsDocument = React.forwardRef<HTMLDivElement, DocumentPr
               {pageRows.length ? detail(pageRows) : isFirst ? <p className="ar-empty">{report.mode === 'all' ? t('No hay cierres publicados en este año.') : t('No hay retiradas en este año.')}</p> : null}
               {isLast ? (
                 <>
+                  {report.specialRows.length ? (
+                    <>
+                      <h2 className="ar-section">{t('Inversiones especiales')}</h2>
+                      <table className="ar-table">
+                        <thead><tr><th>{t('Inversión especial')}</th><th>{t('Fecha de devolución')}</th><th>{t('Beneficio')}</th></tr></thead>
+                        <tbody>
+                          {report.specialRows.map((row) => <tr key={row.id}><td>{row.name}</td><td>{dateEs(row.closeIso)}</td><td className={row.netProfit < 0 ? 'is-neg' : 'is-strong'}>{signed(row.netProfit)}</td></tr>)}
+                          {report.specialRows.length > 1 ? <tr className="ar-total"><td>{t('Total')}</td><td /><td>{signed(report.specialNetProfit)}</td></tr> : null}
+                        </tbody>
+                      </table>
+                    </>
+                  ) : null}
                   <h2 className="ar-section">{t('Comisiones pagadas en el año')}</h2>
                   {!report.commissionsAvailable ? <p className="ar-empty">{t('Información de comisiones no disponible.')}</p> : report.commissions.length ? (
                     <table className="ar-table">
@@ -219,6 +238,8 @@ const exportPdf = async (pages: HTMLElement[], filename: string) => {
 
 interface PanelProps {
   source: AnnualReturnsSource;
+  // Inversiones especiales publicadas del cliente (solo cuentan las devueltas).
+  special?: ClientSpecialInvestment[];
   commissions: { rate: number | null; paidWithdrawalIsos: string[] } | null;
   holderName: string;
   clientCode: string;
@@ -227,8 +248,11 @@ interface PanelProps {
 }
 
 // Selector + vista previa + descarga. Lo usan igual el area del cliente y el admin.
-export const AnnualReturnsPanel: React.FC<PanelProps> = ({ source, commissions, holderName, clientCode, clientId, onDownloaded }) => {
+export const AnnualReturnsPanel: React.FC<PanelProps> = ({ source, special = [], commissions, holderName, clientCode, clientId, onDownloaded }) => {
   const { t } = useLang();
+  const specialInput = useMemo<AnnualSpecialInput[]>(() => special
+    .filter((item) => item.status === 'closed' && item.closeIso)
+    .map((item) => ({ id: item.id, name: item.name, closeIso: item.closeIso ?? '', netProfit: item.netProfit ?? 0 })), [special]);
   const months = useMemo<AnnualMonthInput[]>(() => source.monthlyStats
     .filter((month) => month.hasData !== false && monthLabelToKey(month.month))
     .map((month) => ({ month: month.month, profit: month.profit ?? 0, profitPct: month.profitPct ?? 0, endBalance: month.endBalance ?? 0 })), [source.monthlyStats]);
@@ -252,7 +276,7 @@ export const AnnualReturnsPanel: React.FC<PanelProps> = ({ source, commissions, 
   useEffect(() => { if (year === null || !years.includes(year)) setYear(years[0] ?? null); }, [year, years]);
 
   const openingCapital = Math.max(0, source.saldo + source.decrementos - source.incrementos - source.beneficioTotal);
-  const report = useMemo(() => (year === null ? null : buildAnnualReport({ months, movements, openingCapital, commissions, year, mode, method })), [commissions, method, mode, months, movements, openingCapital, year]);
+  const report = useMemo(() => (year === null ? null : buildAnnualReport({ months, movements, openingCapital, commissions, year, mode, method, special: specialInput })), [commissions, method, mode, months, movements, openingCapital, specialInput, year]);
   // Numero con aspecto aleatorio (no muestra el numero de cliente): el mismo para el mismo cliente, año y tipo de informe.
   const documentKind = report ? (report.mode === 'all' ? 'T' : report.method === 'proportional' ? 'P' : 'C') : '';
   const documentNumber = report ? `IR-${report.year}-${stableDocumentDigits(`${clientId}|fiscal|${report.year}|${documentKind}`)}-${documentKind}` : '';

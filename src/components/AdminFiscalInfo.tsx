@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { subscribeClientOverview } from '../services/cloudPortfolio';
 import { fetchClientCommissions, type ClientCommissionsDoc } from '../services/commissionCloud';
 import { AnnualReturnsPanel, DISCLAIMER, type AnnualReturnsSource } from './AnnualReturns';
+import { sanitizeClientSpecialInvestments } from '../utils/specialInvestments';
 
 // Solo para el admin principal: explicacion del informe, respuestas para clientes y generador.
 
@@ -114,6 +115,7 @@ export const AdminFiscalInfo: React.FC<{ clients: Array<{ id: string; label: str
           <AnnualReturnsPanel
             key={clientId}
             source={report}
+            special={sanitizeClientSpecialInvestments(overview?.specialInvestments)}
             commissions={commissions}
             holderName={holderName}
             clientCode={String(report.clientCode ?? clientId)}

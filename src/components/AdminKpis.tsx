@@ -6,6 +6,8 @@ import { buildFundKpis, type FundMonth } from '../utils/fundKpis';
 import { buildFundDetails, getClientSummary, getFundAt } from '../utils/fundKpisDetails';
 import { buildBuyerKpis, type BuyerContact } from '../utils/fundBuyerKpis';
 import { toIso, type RecurringWithdrawalsState } from '../utils/recurringWithdrawals';
+import { isDemoClient } from '../constants/clients';
+import { buildSpecialKpis, type SpecialInvestmentsState } from '../utils/specialInvestments';
 import './AdminKpis.css';
 
 // Pestaña "KPIs" del admin: los datos del fondo a mano para responder cualquier pregunta al momento.
@@ -37,6 +39,8 @@ interface Props {
   // Ficha de cada cliente: origen y lista de espera (interes de ampliacion).
   contacts?: Record<string, BuyerContact | undefined>;
   todayIso?: string;
+  // Inversiones especiales: se ven aparte, nunca se suman a las cifras del fondo.
+  special?: SpecialInvestmentsState;
 }
 
 const Card: React.FC<{ label: string; value: string; sub?: React.ReactNode; tone?: 'up' | 'down' }> = ({ label, value, sub, tone }) => (
@@ -47,7 +51,9 @@ const Card: React.FC<{ label: string; value: string; sub?: React.ReactNode; tone
   </div>
 );
 
-export const AdminKpisView: React.FC<Props> = ({ clients, snapshot, movementsByClient, monthlyHistoryByClient, recurring, excluded, contacts = {}, todayIso = toIso(new Date()) }) => {
+export const AdminKpisView: React.FC<Props> = ({ clients, snapshot, movementsByClient, monthlyHistoryByClient, recurring, excluded, contacts = {}, todayIso = toIso(new Date()), special }) => {
+  const [mode, setMode] = useState<'fondo' | 'especiales'>('fondo');
+  const specialKpis = useMemo(() => buildSpecialKpis(special ?? { investments: [] }, isDemoClient), [special]);
   const commissionRates = useMemo(() => loadCommissionRates(), []);
   const paidWithdrawals = useMemo(() => readPaidWithdrawals(), []);
   const kpis = useMemo(() => buildFundKpis({
@@ -131,11 +137,19 @@ export const AdminKpisView: React.FC<Props> = ({ clients, snapshot, movementsByC
     <div className="glass-card fade-in kp-root">
       <div className="kp-top">
         <div>
-          <h2>KPIs del fondo</h2>
+          <h2>{mode === 'fondo' ? 'KPIs del fondo' : 'KPIs de las inversiones especiales'}</h2>
           <p className="kp-note">Con los datos guardados a {dateLabel(todayIso)} (incluye lo pendiente de publicar).</p>
         </div>
-        <button type="button" className="info-add-btn kp-copy" onClick={copy}>{copied ? 'Copiado' : 'Copiar resumen'}</button>
+        {mode === 'fondo' ? <button type="button" className="info-add-btn kp-copy" onClick={copy}>{copied ? 'Copiado' : 'Copiar resumen'}</button> : null}
       </div>
+
+      <div className="kp-mode" role="group" aria-label="Qué KPIs ver">
+        <button type="button" className={mode === 'fondo' ? 'is-active' : ''} aria-pressed={mode === 'fondo'} onClick={() => setMode('fondo')}>Fondo</button>
+        <button type="button" className={mode === 'especiales' ? 'is-active' : ''} aria-pressed={mode === 'especiales'} onClick={() => setMode('especiales')}>Inversiones especiales</button>
+      </div>
+
+      {mode === 'especiales' ? <SpecialKpisPanel kpis={specialKpis} /> : (
+      <>
 
       <section className="kp-section" aria-label="Buscar cliente">
         <h3>Buscar cliente</h3>
@@ -621,6 +635,58 @@ export const AdminKpisView: React.FC<Props> = ({ clients, snapshot, movementsByC
           </table>
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 };
+
+const SpecialKpisPanel: React.FC<{ kpis: ReturnType<typeof buildSpecialKpis> }> = ({ kpis }) => (
+  <>
+    <section className="kp-section" aria-label="Ahora en inversiones especiales">
+      <h3>Ahora</h3>
+      <div className="kp-grid">
+        <Card label="Abiertas" value={String(kpis.openCount)} />
+        <Card label="Capital dentro" value={eur(kpis.capitalNow)} />
+        <Card label="Clientes dentro" value={String(kpis.clientsNow)} />
+      </div>
+    </section>
+    <section className="kp-section" aria-label="Inversiones especiales cerradas">
+      <h3>Cerradas</h3>
+      <div className="kp-grid">
+        <Card label="Cerradas" value={String(kpis.closedCount)} />
+        <Card label="Capital invertido" value={eur(kpis.closedCapital)} />
+        <Card label="Beneficio generado" value={eur(kpis.closedProfit)} tone={kpis.closedProfit < 0 ? 'down' : undefined} />
+        <Card label="Comisiones cobradas" value={eur(kpis.commissionEarned)} />
+        <Card label="Devuelto a los clientes" value={eur(kpis.returnedTotal)} />
+      </div>
+    </section>
+    <section className="kp-section" aria-label="Detalle de cada inversión especial">
+      <h3>Detalle de cada una</h3>
+      {kpis.rows.length === 0 ? <p className="kp-note">Todavía no hay inversiones especiales.</p> : (
+        <div className="kp-table-wrap">
+          <table className="kp-table">
+            <thead>
+              <tr><th>Nombre</th><th>Entrada</th><th>Cierre</th><th className="is-num">Clientes</th><th className="is-num">Capital</th><th className="is-num">Rentabilidad</th><th className="is-num">Beneficio</th><th className="is-num">Comisión</th><th className="is-num">Devuelto</th></tr>
+            </thead>
+            <tbody>
+              {kpis.rows.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.name}</td>
+                  <td>{dateLabel(row.startIso)}</td>
+                  <td>{row.closeIso ? dateLabel(row.closeIso) : 'Abierta'}</td>
+                  <td className="is-num">{row.clients}</td>
+                  <td className="is-num">{eur(row.capital)}</td>
+                  <td className="is-num">{row.returnPct !== undefined ? signedPct(row.returnPct / 100) : '—'}</td>
+                  <td className="is-num">{row.profit !== undefined ? eur(row.profit) : '—'}</td>
+                  <td className="is-num">{row.commission ? eur(row.commission) : '—'}</td>
+                  <td className="is-num">{row.returned !== undefined ? eur(row.returned) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </>
+);

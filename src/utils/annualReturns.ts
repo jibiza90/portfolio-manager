@@ -29,6 +29,15 @@ export interface AnnualReportInput {
   year: number;
   mode: AnnualMode;
   method: WithdrawnMethod;
+  // Inversiones especiales devueltas: cuenta el beneficio neto (beneficio - comision) en el año de la devolucion.
+  special?: AnnualSpecialInput[];
+}
+
+export interface AnnualSpecialInput {
+  id: string;
+  name: string;
+  closeIso: string;
+  netProfit: number;
 }
 
 export interface AnnualWithdrawalRow {
@@ -68,6 +77,8 @@ export interface AnnualReport {
   commissions: AnnualCommissionRow[];
   commissionsTotal: number;
   commissionsAvailable: boolean;
+  specialRows: AnnualSpecialInput[];
+  specialNetProfit: number;
 }
 
 const MONTHS: Record<string, number> = {
@@ -161,9 +172,14 @@ export const buildAnnualReport = (input: AnnualReportInput): AnnualReport => {
     : [];
 
   const inYear = (movement: AnnualMovementInput) => movement.iso.startsWith(yearPrefix) && (!lastKey || movement.iso.slice(0, 7) <= lastKey);
-  const headline = input.mode === 'all'
-    ? round2(monthRows.reduce((sum, row) => sum + row.profit, 0))
-    : round2(withdrawals.reduce((sum, row) => sum + row.gain, 0));
+  const specialRows = (input.special ?? [])
+    .filter((row) => row.closeIso.startsWith(yearPrefix))
+    .sort((a, b) => a.closeIso.localeCompare(b.closeIso));
+  const specialNetProfit = round2(specialRows.reduce((sum, row) => sum + row.netProfit, 0));
+  // Lo de la inversion especial ya se ha devuelto: cuenta igual en los dos criterios.
+  const headline = round2((input.mode === 'all'
+    ? monthRows.reduce((sum, row) => sum + row.profit, 0)
+    : withdrawals.reduce((sum, row) => sum + row.gain, 0)) + specialNetProfit);
 
   return {
     year: input.year,
@@ -181,6 +197,8 @@ export const buildAnnualReport = (input: AnnualReportInput): AnnualReport => {
     monthRows,
     commissions,
     commissionsTotal: round2(commissions.reduce((sum, row) => sum + row.commission, 0)),
-    commissionsAvailable: input.commissions !== null
+    commissionsAvailable: input.commissions !== null,
+    specialRows,
+    specialNetProfit
   };
 };

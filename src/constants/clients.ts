@@ -24,6 +24,9 @@ export const hasNewReportFeatures = (_clientId: string) => true;
 // lo tienen todos los clientes (la demostracion /invitado va aparte y sigue en castellano).
 export const hasLanguageChoice = (clientId: string) => clientId !== GUEST_CLIENT_ID;
 
+// Inversiones especiales en el informe del cliente. De momento solo demo1; para todos, devolver true.
+export const hasSpecialInvestments = (clientId: string) => clientId === DEMO_CLIENT_ID;
+
 // Clientes especiales que la comprobacion antes de publicar no revisa (llevan su propio calculo).
 export const PUBLICATION_CHECK_EXCLUDED_CLIENT_IDS = new Set(['client-012']);
 

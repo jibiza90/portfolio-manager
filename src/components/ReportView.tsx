@@ -8,6 +8,8 @@ import type { GeneralReferenceMonth } from '../services/cloudPortfolio';
 import { DEMO_CLIENT_ID, hasNewReportFeatures } from '../constants/clients';
 import { formatChartMonth, formatDay, formatLongDate, formatMonth, formatMonthInSentence, formatMonthRange } from '../utils/dateLabels';
 import { localeOf, toSpanish, useLang } from '../i18n';
+import { SpecialInvestmentsPanel } from './SpecialInvestmentsPanel';
+import type { ClientSpecialInvestment } from '../utils/specialInvestments';
 import { getViewportTooltipPosition, ViewportTooltipPlacement } from '../utils/viewportTooltip';
 import { ContributionJourneyModule } from './ContributionJourneyModule';
 import { PdfDesignStudio, PdfDesignId, PdfStudioMonth } from './PdfDesignStudio';
@@ -38,6 +40,8 @@ interface ReportViewProps {
   pendingCashMovements?: PendingCashMovement[];
   // Comisiones ya conocidas (demostracion /invitado): los justificantes no las piden a la base de datos.
   knownCommissions?: { rate: number | null; paidWithdrawalIsos: string[] } | null;
+  // Inversiones especiales del cliente (pestaña aparte: no se mezclan con su cuenta).
+  specialInvestments?: ClientSpecialInvestment[];
   onAnalyticsEvent?: (event: {
     type: string;
     label: string;
@@ -312,9 +316,16 @@ export const ReportView: React.FC<ReportViewProps> = ({
   analyticsEnabled = false,
   pendingCashMovements = [],
   knownCommissions,
+  specialInvestments = [],
   onAnalyticsEvent
 }) => {
   const { t, lang } = useLang();
+  // Mi cuenta (lo de siempre) o la inversion especial.
+  const [accountView, setAccountView] = useState<'normal' | 'special'>('normal');
+  const chooseAccountView = (view: 'normal' | 'special') => {
+    setAccountView(view);
+    onAnalyticsEvent?.({ type: 'account_view', label: view === 'normal' ? 'Mi cuenta' : 'Inversión especial' });
+  };
   const [report, setReport] = useState<ReportData | null>(reportData ?? null);
   const [loading, setLoading] = useState(!reportData);
   const [expired, setExpired] = useState(false);
@@ -2663,6 +2674,23 @@ export const ReportView: React.FC<ReportViewProps> = ({
           <div className="report-pro-client-tag">{report.clientCode}</div>
         </header>
 
+        {specialInvestments.length > 0 ? (
+          <div className="report-account-switch" role="group" aria-label={t('Qué quieres ver')}>
+            <button type="button" aria-pressed={accountView === 'normal'} onClick={() => chooseAccountView('normal')}>{t('Mi cuenta')}</button>
+            <button type="button" aria-pressed={accountView === 'special'} onClick={() => chooseAccountView('special')}>{t('Inversión especial')}</button>
+          </div>
+        ) : null}
+
+        {accountView === 'special' && specialInvestments.length > 0 ? (
+          <SpecialInvestmentsPanel
+            clientId={report.clientId}
+            holderName={report.clientName || report.clientCode}
+            clientCode={report.clientCode || report.clientId}
+            investments={specialInvestments}
+            onEvent={(event) => onAnalyticsEvent?.(event)}
+          />
+        ) : (
+        <>
         <section className="report-pro-executive report-pro-executive-demo" data-tour="resumen">
           <div
             className="report-pro-info-card"
@@ -3505,6 +3533,8 @@ export const ReportView: React.FC<ReportViewProps> = ({
             </article>
           </section>
         ) : null}
+        </>
+        )}
 
         {totalReturnNoticeOpen && typeof document !== 'undefined' ? createPortal(
           <div className="report-pro-notice-overlay" role="dialog" aria-modal="true" aria-label={t('Nuevo cálculo de la rentabilidad total')} onClick={(event) => { if (event.target === event.currentTarget) setTotalReturnNoticeOpen(false); }}>
