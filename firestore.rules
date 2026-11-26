@@ -38,7 +38,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Copia de las comisiones (porcentaje y retiradas cobradas): el cliente solo lee las suyas.
+    // Copia de las comisiones (solo el importe cobrado en cada retirada, nunca el %): el cliente solo lee las suyas.
     match /client_commissions/{clientId} {
       allow read: if isAdmin() || clientOwns(clientId);
       allow write: if isAdmin();
