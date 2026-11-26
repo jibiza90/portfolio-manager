@@ -21,9 +21,14 @@
 
 .si-participant {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr) auto;
   gap: 8px;
   align-items: center;
+}
+
+/* Sin "Otro %", el selector de comision ocupa tambien el hueco del %: las columnas quedan alineadas. */
+.si-participant:not(.has-other) select:nth-of-type(2) {
+  grid-column: span 2;
 }
 
 .si-add-client {
@@ -71,5 +76,9 @@
 @media (max-width: 640px) {
   .si-participant {
     grid-template-columns: 1fr;
+  }
+
+  .si-participant:not(.has-other) select:nth-of-type(2) {
+    grid-column: auto;
   }
 }

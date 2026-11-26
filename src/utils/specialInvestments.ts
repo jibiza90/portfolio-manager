@@ -4,20 +4,21 @@
 //
 // - Puede haber varias abiertas a la vez, pero cada cliente solo puede estar en una al mismo tiempo.
 // - Al cerrarla se pone una rentabilidad, igual para todos, y a cada cliente se le devuelve
-//   capital + beneficio - comision. La comision es un % sobre el beneficio (opcional).
+//   capital + beneficio - comision. La comision es un % sobre el beneficio y se elige para cada
+//   cliente (0 %, 5 %, 8 % u otro).
 // - El cliente nunca ve el % de comision ni la rentabilidad aplicada: solo importes.
 
 export interface SpecialParticipant {
   clientId: string;
   amount: number;
+  // % sobre el beneficio de este cliente (8 = 8 %). null = sin comision.
+  commissionPct: number | null;
 }
 
 export interface SpecialInvestment {
   id: string;
   name: string;
   startIso: string;
-  // % sobre el beneficio (8 = 8 %). null = sin comision.
-  commissionPct: number | null;
   participants: SpecialParticipant[];
   closeIso?: string;
   // Rentabilidad de la operacion en % (12 = +12 %), igual para todos. Solo al cerrar.
@@ -34,6 +35,7 @@ export const EMPTY_SPECIAL_STATE: SpecialInvestmentsState = { investments: [] };
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 const isIso = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const cleanPct = (value: unknown): number | null => (isNumber(value) && value > 0 ? value : null);
 
 export const isSpecialOpen = (investment: SpecialInvestment) => !investment.closeIso;
 
@@ -77,17 +79,22 @@ export const sanitizeSpecialState = (raw: unknown): SpecialInvestmentsState => {
   const data = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const list = Array.isArray(data.investments) ? data.investments : [];
   const investments = list.flatMap((item): SpecialInvestment[] => {
-    const value = item as Partial<SpecialInvestment> | null;
+    const value = item as (Partial<SpecialInvestment> & { commissionPct?: unknown }) | null;
     if (!value || typeof value.id !== 'string' || typeof value.name !== 'string' || !isIso(value.startIso)) return [];
+    // Antes la comision era una sola para toda la inversion: si un cliente no tiene la suya, se usa esa.
+    const fallbackPct = cleanPct(value.commissionPct);
     const participants = Array.isArray(value.participants)
-      ? value.participants.filter((p): p is SpecialParticipant => Boolean(p && typeof p.clientId === 'string' && isNumber(p.amount) && p.amount > 0))
+      ? value.participants.flatMap((raw): SpecialParticipant[] => {
+        const p = raw as Partial<SpecialParticipant> | null;
+        if (!p || typeof p.clientId !== 'string' || !isNumber(p.amount) || p.amount <= 0) return [];
+        return [{ clientId: p.clientId, amount: p.amount, commissionPct: p.commissionPct === undefined ? fallbackPct : cleanPct(p.commissionPct) }];
+      })
       : [];
     const closed = isIso(value.closeIso) && isNumber(value.returnPct);
     return [{
       id: value.id,
       name: value.name,
       startIso: value.startIso,
-      commissionPct: isNumber(value.commissionPct) && value.commissionPct > 0 ? value.commissionPct : null,
       participants,
       ...(closed ? { closeIso: value.closeIso, returnPct: value.returnPct } : {}),
       createdAt: isNumber(value.createdAt) ? value.createdAt : 0
@@ -99,7 +106,10 @@ export const sanitizeSpecialState = (raw: unknown): SpecialInvestmentsState => {
 // Firestore no acepta campos undefined.
 export const toFirestoreSpecialState = (state: SpecialInvestmentsState) => ({
   investments: state.investments.map((investment) => Object.fromEntries(
-    Object.entries({ ...investment, participants: investment.participants.map((p) => ({ clientId: p.clientId, amount: p.amount })) })
+    Object.entries({
+      ...investment,
+      participants: investment.participants.map((p) => ({ clientId: p.clientId, amount: p.amount, commissionPct: p.commissionPct ?? null }))
+    })
       .filter(([, value]) => value !== undefined)
   ))
 });
@@ -125,7 +135,7 @@ export const buildClientSpecialInvestments = (state: SpecialInvestmentsState, cl
       .filter((participant) => participant.clientId === clientId)
       .map((participant): ClientSpecialInvestment => {
         if (investment.closeIso && investment.returnPct !== undefined) {
-          const settlement = settleParticipant(participant.amount, investment.returnPct, investment.commissionPct);
+          const settlement = settleParticipant(participant.amount, investment.returnPct, participant.commissionPct);
           return {
             id: investment.id,
             name: investment.name,
@@ -183,7 +193,6 @@ export interface SpecialKpis {
     clients: number;
     capital: number;
     returnPct?: number;
-    commissionPct: number | null;
     profit?: number;
     commission?: number;
     returned?: number;
@@ -196,16 +205,16 @@ export const buildSpecialKpis = (state: SpecialInvestmentsState, excluded: (clie
       const participants = investment.participants.filter((participant) => !excluded(participant.clientId));
       const capital = round2(participants.reduce((sum, participant) => sum + participant.amount, 0));
       if (investment.closeIso && investment.returnPct !== undefined) {
-        const settled = participants.map((participant) => settleParticipant(participant.amount, investment.returnPct ?? 0, investment.commissionPct));
+        const settled = participants.map((participant) => settleParticipant(participant.amount, investment.returnPct ?? 0, participant.commissionPct));
         return {
           id: investment.id, name: investment.name, startIso: investment.startIso, closeIso: investment.closeIso,
-          clients: participants.length, capital, returnPct: investment.returnPct, commissionPct: investment.commissionPct,
+          clients: participants.length, capital, returnPct: investment.returnPct,
           profit: round2(settled.reduce((sum, item) => sum + item.profit, 0)),
           commission: round2(settled.reduce((sum, item) => sum + item.commission, 0)),
           returned: round2(settled.reduce((sum, item) => sum + item.returned, 0))
         };
       }
-      return { id: investment.id, name: investment.name, startIso: investment.startIso, clients: participants.length, capital, commissionPct: investment.commissionPct };
+      return { id: investment.id, name: investment.name, startIso: investment.startIso, clients: participants.length, capital };
     })
     .sort((a, b) => b.startIso.localeCompare(a.startIso));
   const open = rows.filter((row) => !row.closeIso);

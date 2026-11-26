@@ -16,13 +16,13 @@ import { buildAnnualReport } from '../src/utils/annualReturns';
 const STATE: SpecialInvestmentsState = {
   investments: [
     {
-      id: 'esp-a', name: 'Caída marzo', startIso: '2026-03-09', commissionPct: 8, createdAt: 1,
-      participants: [{ clientId: 'client-901', amount: 10000 }, { clientId: 'client-902', amount: 5000 }],
+      id: 'esp-a', name: 'Caída marzo', startIso: '2026-03-09', createdAt: 1,
+      participants: [{ clientId: 'client-901', amount: 10000, commissionPct: 8 }, { clientId: 'client-902', amount: 5000, commissionPct: 8 }],
       closeIso: '2026-03-27', returnPct: 10
     },
     {
-      id: 'esp-b', name: 'Oportunidad abril', startIso: '2026-04-02', commissionPct: null, createdAt: 2,
-      participants: [{ clientId: 'client-903', amount: 8000 }]
+      id: 'esp-b', name: 'Oportunidad abril', startIso: '2026-04-02', createdAt: 2,
+      participants: [{ clientId: 'client-903', amount: 8000, commissionPct: null }]
     }
   ]
 };
@@ -35,9 +35,34 @@ test('settlement: capital + profit - commission on the profit', async ({}, testI
   expect(settleParticipant(10000, -3, 8)).toEqual({ amount: 10000, profit: -300, commission: 0, netProfit: -300, returned: 9700 });
 });
 
+test('each client in the same special investment has his own commission', async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'ipad-mini', 'No depende de la pantalla.');
+  const state: SpecialInvestmentsState = { investments: [{
+    id: 'esp-m', name: 'Mixta', startIso: '2026-05-04', createdAt: 1, closeIso: '2026-05-29', returnPct: 10,
+    participants: [
+      { clientId: 'client-901', amount: 10000, commissionPct: null },
+      { clientId: 'client-902', amount: 10000, commissionPct: 5 },
+      { clientId: 'client-903', amount: 10000, commissionPct: 8 },
+      { clientId: 'client-904', amount: 10000, commissionPct: 12.5 }
+    ]
+  }] };
+  const returned = (clientId: string) => buildClientSpecialInvestments(state, clientId)[0];
+  expect(returned('client-901')).toMatchObject({ profit: 1000, commission: 0, returned: 11000 });
+  expect(returned('client-902')).toMatchObject({ profit: 1000, commission: 50, returned: 10950 });
+  expect(returned('client-903')).toMatchObject({ profit: 1000, commission: 80, returned: 10920 });
+  expect(returned('client-904')).toMatchObject({ profit: 1000, commission: 125, returned: 10875 });
+  expect(buildSpecialKpis(state).commissionEarned).toBe(255);
+  // Se guarda la comision de cada cliente.
+  const saved = sanitizeSpecialState(toFirestoreSpecialState(state));
+  expect(saved.investments[0].participants.map((p) => p.commissionPct)).toEqual([null, 5, 8, 12.5]);
+  // Lo guardado antes (una comision para toda la inversion) pasa a cada cliente.
+  const old = sanitizeSpecialState({ investments: [{ id: 'x', name: 'Antigua', startIso: '2026-01-05', commissionPct: 8, createdAt: 1, participants: [{ clientId: 'client-901', amount: 1000 }] }] });
+  expect(old.investments[0].participants[0].commissionPct).toBe(8);
+});
+
 test('a client can only be in one special investment at a time', async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'ipad-mini', 'No depende de la pantalla.');
-  const overlapping = { id: 'esp-c', name: 'Otra', startIso: '2026-03-20', commissionPct: null, createdAt: 3, participants: [] };
+  const overlapping = { id: 'esp-c', name: 'Otra', startIso: '2026-03-20', createdAt: 3, participants: [] };
   expect(findConflict(STATE, 'client-901', overlapping)?.id).toBe('esp-a');
   const after = { ...overlapping, startIso: '2026-03-28' };
   expect(findConflict(STATE, 'client-901', after)).toBeNull();
@@ -141,17 +166,23 @@ test('admin creates a special investment, cannot put a client in two, and closes
 
   await page.getByRole('button', { name: '+ Nueva inversión especial' }).click();
   await page.getByLabel('Nombre').fill('Caída marzo');
-  await page.getByLabel('Comisión').selectOption('8');
   await page.getByLabel('Cliente 1', { exact: true }).selectOption('client-901');
   await page.getByLabel('Cantidad del cliente 1 (€)').fill('10.000');
+  await page.getByLabel('Comisión del cliente 1').selectOption('8');
   await page.getByRole('button', { name: '+ Añadir cliente' }).click();
   await page.getByLabel('Cliente 2', { exact: true }).selectOption('client-902');
   await page.getByLabel('Cantidad del cliente 2 (€)').fill('5.000');
+  // El segundo cliente con otra comision: "Otro %" sin poner el % no deja guardar.
+  await page.getByLabel('Comisión del cliente 2').selectOption('other');
+  await page.getByRole('button', { name: 'Crear' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Escribe el % de comisión de Cliente Prueba B (por ejemplo 10).');
+  await page.getByLabel('% de comisión del cliente 2').fill('10');
   await page.getByRole('button', { name: 'Crear' }).click();
 
   const open = page.getByRole('region', { name: 'Abiertas' });
   await expect(open).toContainText('Caída marzo');
-  await expect(open).toContainText('Comisión 8 % del beneficio');
+  await expect(open.locator('tbody tr').first()).toContainText('8 %');
+  await expect(open.locator('tbody tr').nth(1)).toContainText('10 %');
   await expect(open).toContainText('15.000,00 €');
 
   // Otra a la vez con el mismo cliente: no deja.
@@ -169,17 +200,22 @@ test('admin creates a special investment, cannot put a client in two, and closes
   const preview = open.locator('.si-close table');
   await expect(preview.locator('tbody tr').first()).toContainText(['Cliente Prueba A']);
   await expect(preview.locator('tbody tr').first()).toContainText('10.920,00 €');
-  await expect(preview.locator('tbody tr').nth(1)).toContainText('5.460,00 €');
+  // 5.000 + 500 de beneficio - 50 (10 % del beneficio).
+  await expect(preview.locator('tbody tr').nth(1)).toContainText('5.450,00 €');
   await page.getByRole('button', { name: 'Confirmar cierre' }).click();
 
   const closed = page.getByRole('region', { name: 'Cerradas' });
   await expect(closed).toContainText('Rentabilidad +10,00 %');
-  await expect(closed.locator('tfoot')).toContainText('16.380,00 €');
+  await expect(closed.locator('tfoot')).toContainText('16.370,00 €');
   await expect(page.getByRole('region', { name: 'Abiertas' })).toContainText('No hay ninguna inversión especial abierta.');
 
   const saved = await page.evaluate(() => (window as unknown as { specialState: SpecialInvestmentsState }).specialState);
   expect(saved.investments).toHaveLength(1);
-  expect(saved.investments[0]).toMatchObject({ name: 'Caída marzo', commissionPct: 8, closeIso: '2026-03-09', returnPct: 10 });
+  expect(saved.investments[0]).toMatchObject({ name: 'Caída marzo', closeIso: '2026-03-09', returnPct: 10 });
+  expect(saved.investments[0].participants).toEqual([
+    { clientId: 'client-901', amount: 10000, commissionPct: 8 },
+    { clientId: 'client-902', amount: 5000, commissionPct: 10 }
+  ]);
 });
 
 // --- Lo que ve el cliente ---

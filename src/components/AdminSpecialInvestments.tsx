@@ -23,17 +23,20 @@ interface Props {
   todayIso?: string;
 }
 
+type CommissionChoice = 'none' | '5' | '8' | 'other';
+
+// Cada cliente lleva su propia comision (% sobre su beneficio).
 interface ParticipantRow {
   clientId: string;
   amount: string;
+  commission: CommissionChoice;
+  commissionOther: string;
 }
 
 interface FormState {
   id: string | null;
   name: string;
   startIso: string;
-  commission: 'none' | '5' | '8' | 'other';
-  commissionOther: string;
   participants: ParticipantRow[];
 }
 
@@ -50,6 +53,9 @@ const signedPct = (value: number) => `${value > 0 ? '+' : ''}${formatPercentValu
 const amountText = (value: number) => String(value).replace('.', ',');
 // Cantidades en formato español (10.000,50) y porcentajes (12 / 12,5 / -3).
 const parseAmount = (raw: string) => parseNumberEs(raw) ?? null;
+const EMPTY_ROW: ParticipantRow = { clientId: '', amount: '', commission: 'none', commissionOther: '' };
+const commissionChoice = (pct: number | null): CommissionChoice => (pct === null ? 'none' : pct === 5 ? '5' : pct === 8 ? '8' : 'other');
+const commissionLabel = (pct: number | null) => (pct === null ? 'Sin comisión' : pctLabel(pct));
 const parsePct = (raw: string) => {
   const text = raw.trim().replace('%', '').replace(',', '.').trim();
   if (!text) return null;
@@ -83,20 +89,25 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
   const openNew = () => {
     setClosing(null);
     setFormError(null);
-    setForm({ id: null, name: '', startIso: todayIso, commission: 'none', commissionOther: '', participants: [{ clientId: '', amount: '' }] });
+    setForm({ id: null, name: '', startIso: todayIso, participants: [{ ...EMPTY_ROW }] });
   };
 
   const openEdit = (investment: SpecialInvestment) => {
     setClosing(null);
     setFormError(null);
-    const pct = investment.commissionPct;
     setForm({
       id: investment.id,
       name: investment.name,
       startIso: investment.startIso,
-      commission: pct === null ? 'none' : pct === 5 ? '5' : pct === 8 ? '8' : 'other',
-      commissionOther: pct !== null && pct !== 5 && pct !== 8 ? amountText(pct) : '',
-      participants: investment.participants.map((participant) => ({ clientId: participant.clientId, amount: amountText(participant.amount) }))
+      participants: investment.participants.map((participant) => {
+        const choice = commissionChoice(participant.commissionPct);
+        return {
+          clientId: participant.clientId,
+          amount: amountText(participant.amount),
+          commission: choice,
+          commissionOther: choice === 'other' && participant.commissionPct !== null ? amountText(participant.commissionPct) : ''
+        };
+      })
     });
   };
 
@@ -105,14 +116,6 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
     const name = form.name.trim();
     if (!name) { setFormError('Ponle un nombre.'); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.startIso)) { setFormError('Elige la fecha de entrada.'); return; }
-    let commissionPct: number | null = null;
-    if (form.commission === '5') commissionPct = 5;
-    if (form.commission === '8') commissionPct = 8;
-    if (form.commission === 'other') {
-      const value = parsePct(form.commissionOther);
-      if (value === null || value <= 0 || value >= 100) { setFormError('Escribe el % de comisión (por ejemplo 10).'); return; }
-      commissionPct = value;
-    }
     const rows = form.participants.filter((row) => row.clientId || row.amount.trim());
     if (rows.length === 0) { setFormError('Añade al menos un cliente.'); return; }
     const participants: SpecialInvestment['participants'] = [];
@@ -121,7 +124,15 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
       const amount = parseAmount(row.amount);
       if (amount === null || amount <= 0) { setFormError(`Escribe la cantidad de ${nameOf(row.clientId)}.`); return; }
       if (participants.some((participant) => participant.clientId === row.clientId)) { setFormError(`${nameOf(row.clientId)} está repetido.`); return; }
-      participants.push({ clientId: row.clientId, amount });
+      let commissionPct: number | null = null;
+      if (row.commission === '5') commissionPct = 5;
+      if (row.commission === '8') commissionPct = 8;
+      if (row.commission === 'other') {
+        const value = parsePct(row.commissionOther);
+        if (value === null || value <= 0 || value >= 100) { setFormError(`Escribe el % de comisión de ${nameOf(row.clientId)} (por ejemplo 10).`); return; }
+        commissionPct = value;
+      }
+      participants.push({ clientId: row.clientId, amount, commissionPct });
     }
     const previous = form.id ? state.investments.find((investment) => investment.id === form.id) : undefined;
     const investment: SpecialInvestment = {
@@ -129,7 +140,6 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
       id: form.id ?? newSpecialId(),
       name,
       startIso: form.startIso,
-      commissionPct,
       participants,
       createdAt: previous?.createdAt ?? Date.now()
     };
@@ -155,7 +165,7 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
   const closingInvestment = closing ? state.investments.find((investment) => investment.id === closing.id) ?? null : null;
   const closingPct = closing ? parsePct(closing.returnPct) : null;
   const preview = closingInvestment && closingPct !== null
-    ? closingInvestment.participants.map((participant) => ({ participant, settlement: settleParticipant(participant.amount, closingPct, closingInvestment.commissionPct) }))
+    ? closingInvestment.participants.map((participant) => ({ participant, settlement: settleParticipant(participant.amount, closingPct, participant.commissionPct) }))
     : [];
 
   const confirmClose = async () => {
@@ -184,7 +194,6 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
     }));
   };
 
-  const commissionText = (investment: SpecialInvestment) => (investment.commissionPct === null ? 'Sin comisión' : `Comisión ${pctLabel(investment.commissionPct)} del beneficio`);
   const total = (investment: SpecialInvestment) => investment.participants.reduce((sum, participant) => sum + participant.amount, 0);
 
   return (
@@ -207,26 +216,10 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
               <span>Fecha de entrada</span>
               <input type="date" value={form.startIso} onChange={(event) => setForm({ ...form, startIso: event.target.value })} />
             </label>
-            <label>
-              <span>Comisión</span>
-              <select value={form.commission} onChange={(event) => setForm({ ...form, commission: event.target.value as FormState['commission'] })}>
-                <option value="none">Sin comisión</option>
-                <option value="5">5 % del beneficio</option>
-                <option value="8">8 % del beneficio</option>
-                <option value="other">Otro %</option>
-              </select>
-            </label>
-            {form.commission === 'other' ? (
-              <label>
-                <span>% del beneficio</span>
-                <input inputMode="decimal" value={form.commissionOther} placeholder="10" onChange={(event) => setForm({ ...form, commissionOther: event.target.value })} />
-              </label>
-            ) : null}
-
             <div className="si-participants">
-              <span className="si-participants-title">Clientes que entran</span>
+              <span className="si-participants-title">Clientes que entran · la comisión es un % de su beneficio</span>
               {form.participants.map((row, index) => (
-                <div className="si-participant" key={index}>
+                <div className={`si-participant${row.commission === 'other' ? ' has-other' : ''}`} key={index}>
                   <select
                     aria-label={`Cliente ${index + 1}`}
                     value={row.clientId}
@@ -242,6 +235,25 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
                     placeholder="Cantidad (€)"
                     onChange={(event) => setForm({ ...form, participants: form.participants.map((item, i) => (i === index ? { ...item, amount: event.target.value } : item)) })}
                   />
+                  <select
+                    aria-label={`Comisión del cliente ${index + 1}`}
+                    value={row.commission}
+                    onChange={(event) => setForm({ ...form, participants: form.participants.map((item, i) => (i === index ? { ...item, commission: event.target.value as CommissionChoice } : item)) })}
+                  >
+                    <option value="none">Sin comisión</option>
+                    <option value="5">Comisión 5 %</option>
+                    <option value="8">Comisión 8 %</option>
+                    <option value="other">Otro %</option>
+                  </select>
+                  {row.commission === 'other' ? (
+                    <input
+                      aria-label={`% de comisión del cliente ${index + 1}`}
+                      inputMode="decimal"
+                      value={row.commissionOther}
+                      placeholder="% (ej. 10)"
+                      onChange={(event) => setForm({ ...form, participants: form.participants.map((item, i) => (i === index ? { ...item, commissionOther: event.target.value } : item)) })}
+                    />
+                  ) : null}
                   <button
                     type="button"
                     className="aw-ghost is-danger"
@@ -252,7 +264,7 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
                   </button>
                 </div>
               ))}
-              <button type="button" className="aw-ghost si-add-client" onClick={() => setForm({ ...form, participants: [...form.participants, { clientId: '', amount: '' }] })}>+ Añadir cliente</button>
+              <button type="button" className="aw-ghost si-add-client" onClick={() => setForm({ ...form, participants: [...form.participants, { ...EMPTY_ROW }] })}>+ Añadir cliente</button>
             </div>
 
             {formError ? <p className="aw-error" role="alert">{formError}</p> : null}
@@ -271,7 +283,7 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
             <div className="si-item-head">
               <div>
                 <strong>{investment.name}</strong>
-                <span>Entrada {dateLabel(investment.startIso)} · {commissionText(investment)}</span>
+                <span>Entrada {dateLabel(investment.startIso)}</span>
               </div>
               <div className="aw-actions">
                 <button type="button" className="aw-ghost" onClick={() => openEdit(investment)} disabled={busy}>Modificar</button>
@@ -302,7 +314,7 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
                             <td><strong>{nameOf(participant.clientId)}</strong></td>
                             <td className="is-num">{formatCurrency(settlement.amount)}</td>
                             <td className="is-num">{formatCurrency(settlement.profit)}</td>
-                            <td className="is-num">{settlement.commission > 0 ? formatCurrency(settlement.commission) : '—'}</td>
+                            <td className="is-num">{settlement.commission > 0 ? `${formatCurrency(settlement.commission)} (${pctLabel(participant.commissionPct ?? 0)})` : '—'}</td>
                             <td className="is-num"><strong>{formatCurrency(settlement.returned)}</strong></td>
                           </tr>
                         ))}
@@ -320,14 +332,18 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
 
             <div className="aw-table-wrap">
               <table className="aw-table">
-                <thead><tr><th>Cliente</th><th className="is-num">Capital</th></tr></thead>
+                <thead><tr><th>Cliente</th><th className="is-num">Capital</th><th className="is-num">Comisión</th></tr></thead>
                 <tbody>
                   {investment.participants.map((participant) => (
-                    <tr key={participant.clientId}><td><strong>{nameOf(participant.clientId)}</strong></td><td className="is-num">{formatCurrency(participant.amount)}</td></tr>
+                    <tr key={participant.clientId}>
+                      <td><strong>{nameOf(participant.clientId)}</strong></td>
+                      <td className="is-num">{formatCurrency(participant.amount)}</td>
+                      <td className="is-num">{commissionLabel(participant.commissionPct)}</td>
+                    </tr>
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr><td><strong>Total · {investment.participants.length} {investment.participants.length === 1 ? 'cliente' : 'clientes'}</strong></td><td className="is-num"><strong>{formatCurrency(total(investment))}</strong></td></tr>
+                  <tr><td><strong>Total · {investment.participants.length} {investment.participants.length === 1 ? 'cliente' : 'clientes'}</strong></td><td className="is-num"><strong>{formatCurrency(total(investment))}</strong></td><td /></tr>
                 </tfoot>
               </table>
             </div>
@@ -338,14 +354,14 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
       <section className="aw-card" aria-labelledby="si-closed-title">
         <h3 id="si-closed-title">Cerradas</h3>
         {closed.length === 0 ? <p className="aw-empty">Todavía no hay inversiones especiales cerradas.</p> : closed.map((investment) => {
-          const rows = investment.participants.map((participant) => ({ participant, settlement: settleParticipant(participant.amount, investment.returnPct ?? 0, investment.commissionPct) }));
+          const rows = investment.participants.map((participant) => ({ participant, settlement: settleParticipant(participant.amount, investment.returnPct ?? 0, participant.commissionPct) }));
           const sum = (key: 'amount' | 'profit' | 'commission' | 'returned') => rows.reduce((acc, row) => acc + row.settlement[key], 0);
           return (
             <article className="si-item" key={investment.id}>
               <div className="si-item-head">
                 <div>
                   <strong>{investment.name}</strong>
-                  <span>{dateLabel(investment.startIso)} – {dateLabel(investment.closeIso)} · Rentabilidad {signedPct(investment.returnPct ?? 0)} · {commissionText(investment)}</span>
+                  <span>{dateLabel(investment.startIso)} – {dateLabel(investment.closeIso)} · Rentabilidad {signedPct(investment.returnPct ?? 0)}</span>
                 </div>
                 <div className="aw-actions">
                   <button type="button" className="aw-ghost" onClick={() => { void reopen(investment); }} disabled={busy}>Reabrir</button>
@@ -360,7 +376,7 @@ export const AdminSpecialInvestmentsView: React.FC<Props> = ({ clients, state, o
                         <td><strong>{nameOf(participant.clientId)}</strong></td>
                         <td className="is-num">{formatCurrency(settlement.amount)}</td>
                         <td className="is-num">{formatCurrency(settlement.profit)}</td>
-                        <td className="is-num">{settlement.commission > 0 ? formatCurrency(settlement.commission) : '—'}</td>
+                        <td className="is-num">{settlement.commission > 0 ? `${formatCurrency(settlement.commission)} (${pctLabel(participant.commissionPct ?? 0)})` : '—'}</td>
                         <td className="is-num">{formatCurrency(settlement.returned)}</td>
                       </tr>
                     ))}
