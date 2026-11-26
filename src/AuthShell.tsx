@@ -1356,7 +1356,7 @@ const ClientPortal = ({
   const t = useCallback<T>((text, vars) => translate(lang, text, vars), [lang]);
   // Tamaño de letra elegido por el cliente (Normal, Grande, Muy grande).
   const textSize = useTextSize();
-  const [fiscalCommissions, setFiscalCommissions] = useState<{ rate: number | null; paidWithdrawalIsos: string[] } | null>(null);
+  const [fiscalCommissions, setFiscalCommissions] = useState<import('./utils/commissions').PaidCommissions | null>(null);
   const [supportText, setSupportText] = useState('');
   const [supportBusy, setSupportBusy] = useState(false);
   const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([]);

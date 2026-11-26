@@ -2,6 +2,7 @@ import type { ReportData } from '../services/reportLinks';
 import type { PendingCashMovement } from '../components/ReportView';
 import type { ClientReportPayload } from '../utils/clientReport';
 import generated from './guestReport.json';
+import { buildPaidCommissions, toMovementRecord, type PaidCommissions } from '../utils/commissions';
 
 // Datos fijos de la demostracion. Se generan con scripts/generate-guest-demo.mjs (mismo calculo que la web).
 export const GUEST_HOLDER_NAME = 'Laura Martín Vidal';
@@ -20,7 +21,12 @@ export const guestReport: ReportData = {
 
 export const guestPendingMovements = generated.pendingCashMovements as PendingCashMovement[];
 
-export const guestCommissions = generated.commissions as { rate: number; paidWithdrawalIsos: string[] };
+const guestCommissionSource = generated.commissions as { rate: number; paidWithdrawalIsos: string[] };
+export const guestCommissions: PaidCommissions = buildPaidCommissions(
+  toMovementRecord(guestPayload.movements ?? []),
+  guestCommissionSource.rate,
+  guestCommissionSource.paidWithdrawalIsos
+);
 
 export interface GuestMessage {
   from: 'client' | 'admin';

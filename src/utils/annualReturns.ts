@@ -1,5 +1,4 @@
-import type { Movement } from '../types';
-import { getWithdrawalCommissions } from './commissions';
+import type { PaidCommissions } from './commissions';
 
 // Calculo del "Informe anual de rendimientos" a partir de los datos PUBLICADOS del cliente
 // (los mismos que ve en su area): cierres mensuales y movimientos de capital.
@@ -25,7 +24,7 @@ export interface AnnualReportInput {
   months: AnnualMonthInput[];
   movements: AnnualMovementInput[];
   openingCapital: number;
-  commissions: { rate: number | null; paidWithdrawalIsos: string[] } | null;
+  commissions: PaidCommissions | null;
   year: number;
   mode: AnnualMode;
   method: WithdrawnMethod;
@@ -74,6 +73,7 @@ export interface AnnualReport {
   headline: number;
   withdrawals: AnnualWithdrawalRow[];
   monthRows: AnnualMonthRow[];
+  // Comisiones ya restadas del beneficio (no se ensenan en el informe; quedan para comprobaciones).
   commissions: AnnualCommissionRow[];
   commissionsTotal: number;
   commissionsAvailable: boolean;
@@ -152,26 +152,25 @@ export const buildAnnualReport = (input: AnnualReportInput): AnnualReport => {
     });
   }
   const lastKey = yearMonths.length ? yearMonths[yearMonths.length - 1].key : null;
-  const withdrawals = allWithdrawals.filter((row) => row.iso.startsWith(yearPrefix) && (!lastKey || row.iso.slice(0, 7) <= lastKey));
-
-  const monthRows: AnnualMonthRow[] = yearMonths.map((month) => ({ key: month.key, label: month.month, profit: month.profit, returnPct: month.profitPct }));
+  const inYear = (movement: { iso: string }) => movement.iso.startsWith(yearPrefix) && (!lastKey || movement.iso.slice(0, 7) <= lastKey);
 
   // Comisiones marcadas como cobradas en retiradas del año, con el mismo calculo que la pantalla de Comisiones.
-  const record: Record<string, Movement> = {};
-  input.movements.forEach((movement) => {
-    const row = record[movement.iso] ?? {};
-    if (movement.type === 'increment') row.increment = (row.increment ?? 0) + movement.amount;
-    else row.decrement = (row.decrement ?? 0) + movement.amount;
-    record[movement.iso] = row;
-  });
-  const paid = new Set(input.commissions?.paidWithdrawalIsos ?? []);
-  const commissions = input.commissions
-    ? getWithdrawalCommissions(record, input.commissions.rate)
-      .filter((row) => row.iso.startsWith(yearPrefix) && paid.has(row.iso) && row.commission > 0.005)
-      .map((row) => ({ iso: row.iso, withdrawal: row.amount, commission: round2(row.commission) }))
-    : [];
+  // No salen como apartado: se restan del beneficio (el cliente ve directamente beneficio - comision).
+  const commissions = (input.commissions?.paid ?? [])
+    .filter((row) => inYear(row) && row.amount > 0.005)
+    .map((row) => ({ iso: row.iso, withdrawal: movements.filter((m) => m.type === 'decrement' && m.iso === row.iso).reduce((sum, m) => sum + m.amount, 0), commission: round2(row.amount) }));
+  const commissionOn = (iso: string) => round2(commissions.filter((row) => row.iso === iso).reduce((sum, row) => sum + row.commission, 0));
+  const commissionInMonth = (key: string) => round2(commissions.filter((row) => row.iso.startsWith(key)).reduce((sum, row) => sum + row.commission, 0));
 
-  const inYear = (movement: AnnualMovementInput) => movement.iso.startsWith(yearPrefix) && (!lastKey || movement.iso.slice(0, 7) <= lastKey);
+  // Cada retirada: lo que recibio el cliente (importe - comision) y su beneficio ya sin la comision.
+  const withdrawals = allWithdrawals.filter(inYear).map((row) => {
+    const commission = commissionOn(row.iso);
+    return commission ? { ...row, amount: round2(row.amount - commission), gain: round2(row.gain - commission) } : row;
+  });
+  // Cada mes: su beneficio menos la comision cobrada en ese mes.
+  const monthRows: AnnualMonthRow[] = yearMonths.map((month) => ({
+    key: month.key, label: month.month, profit: round2(month.profit - commissionInMonth(month.key)), returnPct: month.profitPct
+  }));
   const specialRows = (input.special ?? [])
     .filter((row) => row.closeIso.startsWith(yearPrefix))
     .sort((a, b) => a.closeIso.localeCompare(b.closeIso));

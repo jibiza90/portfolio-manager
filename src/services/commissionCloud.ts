@@ -1,17 +1,17 @@
 import { CLIENTS, isDemoClient } from '../constants/clients';
-import { getCommissionRate, loadCommissionRates } from '../utils/commissions';
+import { buildPaidCommissions, getCommissionRate, loadCommissionRates, type PaidCommissions } from '../utils/commissions';
+import { usePortfolioStore } from '../store/portfolio';
 import { db } from './firebaseApp';
 
-// Copia en Firebase de las comisiones que el admin gestiona en su navegador:
-// el porcentaje de cada cliente y las retiradas cuya comision esta marcada como cobrada.
+// Copia en Firebase de las comisiones que el admin gestiona en su navegador: SOLO el importe cobrado
+// en cada retirada marcada como cobrada. El % de cada cliente nunca sale del navegador del admin.
 // El navegador del admin sigue siendo la fuente; aqui solo se replica (nunca se borra nada local).
 export const CLIENT_COMMISSIONS_COLLECTION = 'client_commissions';
 const PAID_WITHDRAWALS_STORAGE_KEY = 'portfolio-comision-estado-retiro';
 
 export interface ClientCommissionsDoc {
   clientId: string;
-  rate: number | null;
-  paidWithdrawalIsos: string[];
+  paid: PaidCommissions['paid'];
   updatedAt: number;
 }
 
@@ -27,13 +27,14 @@ const readPaidMarks = (): Record<string, boolean> => {
 const buildMirror = () => {
   const rates = loadCommissionRates();
   const marks = readPaidMarks();
+  const { movementsByClient } = usePortfolioStore.getState();
   return CLIENTS.filter((client) => !isDemoClient(client.id) || client.id === 'client-001').map((client) => {
     const prefix = `${client.id}-`;
     const paidWithdrawalIsos = Object.entries(marks)
       .filter(([key, paid]) => paid === true && key.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}$/.test(key.slice(prefix.length)))
       .map(([key]) => key.slice(prefix.length))
       .sort();
-    return { clientId: client.id, rate: getCommissionRate(client.id, rates), paidWithdrawalIsos };
+    return { clientId: client.id, ...buildPaidCommissions(movementsByClient[client.id] ?? {}, getCommissionRate(client.id, rates), paidWithdrawalIsos) };
   });
 };
 
@@ -73,12 +74,10 @@ export const fetchClientCommissions = async (clientId: string): Promise<ClientCo
     const doc = await db.collection(CLIENT_COMMISSIONS_COLLECTION).doc(clientId).get();
     if (!doc.exists) return null;
     const data = doc.data() as Partial<ClientCommissionsDoc>;
-    return {
-      clientId,
-      rate: typeof data.rate === 'number' ? data.rate : null,
-      paidWithdrawalIsos: Array.isArray(data.paidWithdrawalIsos) ? data.paidWithdrawalIsos.filter((iso): iso is string => typeof iso === 'string') : [],
-      updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0
-    };
+    const paid = Array.isArray(data.paid)
+      ? data.paid.filter((item): item is PaidCommissions['paid'][number] => Boolean(item && typeof item.iso === 'string' && typeof item.amount === 'number' && Number.isFinite(item.amount)))
+      : [];
+    return { clientId, paid, updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0 };
   } catch {
     return null;
   }

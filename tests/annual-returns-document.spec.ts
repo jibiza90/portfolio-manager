@@ -27,7 +27,7 @@ const mountPanel = async (page: import('@playwright/test').Page, monthCount: num
     root.innerHTML = '';
     createRoot(root).render(React.createElement(AnnualReturnsPanel, {
       source: { monthlyStats, movements, saldo: balance, incrementos: 100000, decrementos: outs * 1000, beneficioTotal: balance - 100000 + outs * 1000 },
-      commissions: { rate: 0.05, paidWithdrawalIsos: [] },
+      commissions: { paid: [] },
       holderName: 'Cliente de prueba',
       clientCode: 'demo1',
       clientId: 'client-001'

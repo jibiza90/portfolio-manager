@@ -101,3 +101,29 @@ export const formatCommissionRate = (rate: number | null) =>
   rate === null
     ? 'Sin comisión'
     : `${(rate * 100).toLocaleString(NUMBER_LOCALE, withGrouping({ maximumFractionDigits: 2 }))}%`;
+
+// Lo unico que se le da al cliente de sus comisiones: el importe cobrado en cada retirada, nunca el %.
+export interface PaidCommissions {
+  paid: Array<{ iso: string; amount: number }>;
+}
+
+export const toMovementRecord = (movements: Array<{ iso: string; type: string; amount: number }>): Record<string, Movement> => {
+  const record: Record<string, Movement> = {};
+  movements.filter((movement) => movement.amount > 0).forEach((movement) => {
+    const entry = record[movement.iso] ?? {};
+    if (movement.type === 'increment') entry.increment = (entry.increment ?? 0) + movement.amount;
+    else entry.decrement = (entry.decrement ?? 0) + movement.amount;
+    record[movement.iso] = entry;
+  });
+  return record;
+};
+
+// Importe de cada comision marcada como cobrada (mismo calculo que la pantalla de Comisiones).
+export const buildPaidCommissions = (movements: Record<string, Movement>, rate: number | null, paidIsos: string[]): PaidCommissions => {
+  const paid = new Set(paidIsos);
+  return {
+    paid: getWithdrawalCommissions(movements, rate)
+      .filter((row) => paid.has(row.iso) && row.commission > 0.005)
+      .map((row) => ({ iso: row.iso, amount: Math.round(row.commission * 100) / 100 }))
+  };
+};

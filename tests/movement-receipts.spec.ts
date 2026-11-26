@@ -8,11 +8,12 @@ const movements = [
   { iso: '2026-02-15', type: 'decrement' as const, amount: 17000 },
   { iso: '2026-10-15', type: 'decrement' as const, amount: 6000 }
 ];
-const paid = { rate: 0.05, paidWithdrawalIsos: ['2026-10-15'] };
+// Solo el importe cobrado (5 % de los 3.000 de beneficio); el % nunca llega al cliente.
+const paid = { paid: [{ iso: '2026-10-15', amount: 150 }] };
 
 test('withdrawal receipt charges commission only on the part above the contributed capital', () => {
   const receipt = buildMovementReceipt('client-001', movements, movements[3], paid);
-  expect(receipt.commission).toEqual({ rate: 0.05, capitalPendingBefore: 3000, commissionableAmount: 3000, paid: true, amount: 150 });
+  expect(receipt.commission).toEqual({ capitalPendingBefore: 3000, paid: true, amount: 150 });
   expect(receipt.net).toBe(5850);
   expect(receipt.contributedAfter).toBe(50000);
   expect(receipt.withdrawnAfter).toBe(53000);
@@ -22,13 +23,12 @@ test('withdrawal receipt charges commission only on the part above the contribut
 test('withdrawal before recovering the capital has no commission', () => {
   const receipt = buildMovementReceipt('client-001', movements, movements[1], paid);
   expect(receipt.commission?.amount).toBe(0);
-  expect(receipt.commission?.commissionableAmount).toBe(0);
   expect(receipt.net).toBe(30000);
   expect(receipt.capitalPendingAfter).toBe(20000);
 });
 
 test('commission not marked as paid is not deducted, and missing data shows no commission', () => {
-  expect(buildMovementReceipt('client-001', movements, movements[3], { rate: 0.05, paidWithdrawalIsos: [] }).net).toBe(6000);
+  expect(buildMovementReceipt('client-001', movements, movements[3], { paid: [] }).net).toBe(6000);
   const noData = buildMovementReceipt('client-001', movements, movements[3], null);
   expect(noData.commission).toBeNull();
   expect(noData.net).toBe(6000);

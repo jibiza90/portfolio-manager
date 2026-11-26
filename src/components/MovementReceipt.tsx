@@ -215,7 +215,7 @@ interface DialogProps {
   movements: Array<{ iso: string; type: string; amount: number }>;
   movement: ReceiptMovementInput;
   // Si llegan (demostracion), no se piden a la base de datos.
-  knownCommissions?: { rate: number | null; paidWithdrawalIsos: string[] } | null;
+  knownCommissions?: import('../utils/commissions').PaidCommissions | null;
   onClose: () => void;
   onDownloaded?: (details: { filename: string; format: ReceiptFormat }) => void;
 }
@@ -224,7 +224,7 @@ interface DialogProps {
 export const MovementReceiptDialog: React.FC<DialogProps> = ({ clientId, holderName, clientCode, movements, movement, knownCommissions, onClose, onDownloaded }) => {
   const { t } = useLang();
   const [format, setFormat] = useState<ReceiptFormat>('compact');
-  const [commissions, setCommissions] = useState<{ rate: number | null; paidWithdrawalIsos: string[] } | null | undefined>(movement.type === 'decrement' ? knownCommissions : null);
+  const [commissions, setCommissions] = useState<import('../utils/commissions').PaidCommissions | null | undefined>(movement.type === 'decrement' ? knownCommissions : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [issuedAt] = useState(() => new Date());

@@ -73,17 +73,26 @@ test('counts the opening capital of clients that started before the web', () => 
   expect(report.withdrawals).toEqual([{ iso: '2025-02-01', amount: 2600, capital: 2500, gain: 100 }]);
 });
 
-test('lists only commissions marked as paid, with the same calculation as the commissions screen', () => {
+test('subtracts only commissions marked as paid from the profit, with the same calculation as the commissions screen', () => {
   const input = {
     months: [{ month: 'Ene 2025', profit: 6000, profitPct: 60, endBalance: 16000 }, { month: 'Feb 2025', profit: 0, profitPct: 0, endBalance: 1000 }],
     movements: [{ iso: '2025-01-01', type: 'increment' as const, amount: 10000 }, { iso: '2025-02-01', type: 'decrement' as const, amount: 15000 }],
     openingCapital: 0, year: 2025, mode: 'withdrawn' as const, method: 'proportional' as const
   };
-  const paid = buildAnnualReport({ ...input, commissions: { rate: 0.05, paidWithdrawalIsos: ['2025-02-01'] } });
+  const paid = buildAnnualReport({ ...input, commissions: { paid: [{ iso: '2025-02-01', amount: 250 }] } });
   expect(paid.commissions).toEqual([{ iso: '2025-02-01', withdrawal: 15000, commission: 250 }]);
   expect(paid.commissionsTotal).toBe(250);
-  const unpaid = buildAnnualReport({ ...input, commissions: { rate: 0.05, paidWithdrawalIsos: [] } });
+  // Proporcional: 9.375 de capital y 5.625 de beneficio; la comision (250) sale del beneficio y de lo recibido.
+  expect(paid.withdrawals).toEqual([{ iso: '2025-02-01', amount: 14750, capital: 9375, gain: 5375 }]);
+  expect(paid.headline).toBe(5375);
+  // Todo lo ganado: 6.000 de beneficio menos la comision cobrada en febrero.
+  const all = buildAnnualReport({ ...input, mode: 'all', commissions: { paid: [{ iso: '2025-02-01', amount: 250 }] } });
+  expect(all.monthRows.map((row) => row.profit)).toEqual([6000, -250]);
+  expect(all.headline).toBe(5750);
+
+  const unpaid = buildAnnualReport({ ...input, commissions: { paid: [] } });
   expect(unpaid.commissions).toEqual([]);
+  expect(unpaid.headline).toBe(5625);
   expect(buildAnnualReport({ ...input, commissions: null }).commissionsAvailable).toBe(false);
 });
 

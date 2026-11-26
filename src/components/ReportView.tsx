@@ -39,7 +39,7 @@ interface ReportViewProps {
   analyticsEnabled?: boolean;
   pendingCashMovements?: PendingCashMovement[];
   // Comisiones ya conocidas (demostracion /invitado): los justificantes no las piden a la base de datos.
-  knownCommissions?: { rate: number | null; paidWithdrawalIsos: string[] } | null;
+  knownCommissions?: import('../utils/commissions').PaidCommissions | null;
   // Inversiones especiales del cliente (pestaña aparte: no se mezclan con su cuenta).
   specialInvestments?: ClientSpecialInvestment[];
   onAnalyticsEvent?: (event: {

@@ -1,5 +1,5 @@
 import type { Movement } from '../types';
-import { getWithdrawalCommissions } from './commissions';
+import { getWithdrawalCommissions, toMovementRecord, type PaidCommissions } from './commissions';
 
 // Justificante de una aportacion o retirada publicada. Mismo calculo de comision que la pantalla de Comisiones.
 
@@ -9,10 +9,6 @@ export interface ReceiptMovementInput {
   amount: number;
 }
 
-export interface ReceiptCommissionsInput {
-  rate: number | null;
-  paidWithdrawalIsos: string[];
-}
 
 export interface MovementReceiptData {
   number: string;
@@ -21,9 +17,7 @@ export interface MovementReceiptData {
   amount: number;
   // null: no hay datos de comisiones (o es una aportacion).
   commission: null | {
-    rate: number | null;
     capitalPendingBefore: number;
-    commissionableAmount: number;
     paid: boolean;
     amount: number;
   };
@@ -54,15 +48,9 @@ export const buildMovementReceipt = (
   clientId: string,
   movements: Array<{ iso: string; type: string; amount: number }>,
   target: ReceiptMovementInput,
-  commissions: ReceiptCommissionsInput | null
+  commissions: PaidCommissions | null
 ): MovementReceiptData => {
-  const record: Record<string, Movement> = {};
-  movements.filter((movement) => movement.amount > 0).forEach((movement) => {
-    const entry = record[movement.iso] ?? {};
-    if (movement.type === 'increment') entry.increment = (entry.increment ?? 0) + movement.amount;
-    else entry.decrement = (entry.decrement ?? 0) + movement.amount;
-    record[movement.iso] = entry;
-  });
+  const record: Record<string, Movement> = toMovementRecord(movements);
 
   // Totales hasta el movimiento incluido (en el mismo dia la aportacion va antes que la retirada).
   // El capital pendiente se lleva paso a paso, igual que las comisiones: nunca baja de 0.
@@ -80,14 +68,13 @@ export const buildMovementReceipt = (
 
   let commission: MovementReceiptData['commission'] = null;
   if (target.type === 'decrement' && commissions) {
-    const row = getWithdrawalCommissions(record, commissions.rate).find((item) => item.iso === target.iso);
-    const paid = commissions.paidWithdrawalIsos.includes(target.iso);
+    // El capital pendiente se calcula con los movimientos; el importe de la comision viene ya calculado.
+    const row = getWithdrawalCommissions(record, null).find((item) => item.iso === target.iso);
+    const charged = commissions.paid.find((item) => item.iso === target.iso);
     commission = {
-      rate: commissions.rate,
       capitalPendingBefore: round2(row?.capitalPendingBefore ?? 0),
-      commissionableAmount: round2(row?.commissionableAmount ?? 0),
-      paid,
-      amount: paid ? round2(row?.commission ?? 0) : 0
+      paid: Boolean(charged),
+      amount: round2(charged?.amount ?? 0)
     };
   }
 

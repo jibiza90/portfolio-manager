@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { getCapitalPendingToRecover, getWithdrawalCommissions } from '../src/utils/commissions';
+import { buildPaidCommissions, getCapitalPendingToRecover, getWithdrawalCommissions } from '../src/utils/commissions';
 import { buildMovementReceipt } from '../src/utils/movementReceipts';
 
 // Ejemplo de Jordi: aporta 50.000, la cuenta sube a 80.000 y retira 70.000 (50.000 de capital y 20.000
@@ -35,7 +35,10 @@ test('receipts use the same step-by-step capital', () => {
     type: 'increment' in movement ? 'increment' : 'decrement',
     amount: 'increment' in movement ? movement.increment : movement.decrement
   }));
-  const paid = { rate: 0.08, paidWithdrawalIsos: ['2025-12-15', '2026-05-10', '2026-08-20'] };
+  const paid = buildPaidCommissions(movements, 0.08, ['2025-12-15', '2026-05-10', '2026-08-20']);
+  // Al cliente solo le llegan importes: nada de %.
+  expect(paid).toEqual({ paid: [{ iso: '2025-12-15', amount: 1600 }, { iso: '2026-08-20', amount: 400 }] });
+  expect(JSON.stringify(paid)).not.toMatch(/rate|0\.08/);
   const contribution = buildMovementReceipt('client-001', list, { iso: '2026-02-01', type: 'increment', amount: 50000 }, paid);
   expect(contribution.capitalPendingAfter).toBe(50000);
   const ownMoney = buildMovementReceipt('client-001', list, { iso: '2026-05-10', type: 'decrement', amount: 30000 }, paid);

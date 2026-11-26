@@ -4249,9 +4249,11 @@ export default function App() {
   }, [isPrimaryAdmin, portfolioInitialized]);
 
   // Copia de las comisiones del navegador en Firebase (para la informacion fiscal del cliente).
+  // Tambien cuando cambian los movimientos: el importe de cada comision depende de ellos.
+  const portfolioMovementsForCommissions = usePortfolioStore((state) => state.movementsByClient);
   useEffect(() => {
     if (isPrimaryAdmin && portfolioInitialized) schedulePushCommissionsMirror(3000);
-  }, [isPrimaryAdmin, portfolioInitialized]);
+  }, [isPrimaryAdmin, portfolioInitialized, portfolioMovementsForCommissions]);
 
   useEffect(() => {
     if (

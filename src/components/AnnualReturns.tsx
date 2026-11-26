@@ -43,7 +43,7 @@ export const DISCLAIMER =
 
 const PAGE_W = 794;
 const PAGE_H = 1123;
-// Filas por pagina: la ultima hoja lleva ademas comisiones, aviso, sello y firma.
+// Filas por pagina: la ultima hoja lleva ademas aviso, sello y firma.
 const SINGLE_PAGE_ROWS = 6;
 const FIRST_PAGE_ROWS = 12;
 const MIDDLE_PAGE_ROWS = 30;
@@ -115,10 +115,10 @@ export const AnnualReturnsDocument = React.forwardRef<HTMLDivElement, DocumentPr
     </table>
   ) : (
     <table className="ar-table">
-      <thead><tr><th>{t('Fecha de la retirada')}</th><th>{t('Importe retirado')}</th><th>{t('Parte de capital')}</th><th>{t('Parte de beneficio')}</th></tr></thead>
+      <thead><tr><th>{t('Fecha de la retirada')}</th><th>{t('Importe recibido')}</th><th>{t('Parte de capital')}</th><th>{t('Parte de beneficio')}</th></tr></thead>
       <tbody>
         {(pageRows as AnnualReport['withdrawals']).map((row) => (
-          <tr key={row.iso}><td>{dateEs(row.iso)}</td><td>{eur(row.amount)}</td><td>{eur(row.capital)}</td><td className="is-strong">{eur(row.gain)}</td></tr>
+          <tr key={row.iso}><td>{dateEs(row.iso)}</td><td>{eur(row.amount)}</td><td>{eur(row.capital)}</td><td className={row.gain < 0 ? 'is-neg' : 'is-strong'}>{row.gain < 0 ? signed(row.gain) : eur(row.gain)}</td></tr>
         ))}
       </tbody>
     </table>
@@ -176,16 +176,6 @@ export const AnnualReturnsDocument = React.forwardRef<HTMLDivElement, DocumentPr
                       </table>
                     </>
                   ) : null}
-                  <h2 className="ar-section">{t('Comisiones pagadas en el año')}</h2>
-                  {!report.commissionsAvailable ? <p className="ar-empty">{t('Información de comisiones no disponible.')}</p> : report.commissions.length ? (
-                    <table className="ar-table">
-                      <thead><tr><th>{t('Retirada')}</th><th>{t('Importe retirado')}</th><th>{t('Comisión pagada')}</th></tr></thead>
-                      <tbody>
-                        {report.commissions.map((row) => <tr key={row.iso}><td>{dateEs(row.iso)}</td><td>{eur(row.withdrawal)}</td><td>{eur(row.commission)}</td></tr>)}
-                        <tr className="ar-total"><td>{t('Total')}</td><td /><td>{eur(report.commissionsTotal)}</td></tr>
-                      </tbody>
-                    </table>
-                  ) : <p className="ar-empty">{t('No consta ninguna comisión pagada en este año.')}</p>}
                   <div className="ar-notice"><strong>{t('Aviso')}</strong><p>{t(DISCLAIMER)}</p></div>
                   <p className="ar-method">{t('Importes en euros calculados con los cierres mensuales y los movimientos publicados para el titular en su área de cliente.')}</p>
                   <div className="ar-sign">
@@ -240,7 +230,7 @@ interface PanelProps {
   source: AnnualReturnsSource;
   // Inversiones especiales publicadas del cliente (solo cuentan las devueltas).
   special?: ClientSpecialInvestment[];
-  commissions: { rate: number | null; paidWithdrawalIsos: string[] } | null;
+  commissions: import('../utils/commissions').PaidCommissions | null;
   holderName: string;
   clientCode: string;
   clientId: string;

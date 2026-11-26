@@ -29,8 +29,8 @@ const ANSWERS: Array<{ id: string; question: string; answer: string }> = [
   },
   {
     id: 'comisiones',
-    question: '¿Qué comisiones aparecen en el informe?',
-    answer: 'Aparecen las comisiones que has pagado durante el año, con la retirada a la que corresponde cada una. Se cobran sobre lo que retiras una vez has recuperado todo el capital aportado.'
+    question: '¿Por qué no aparecen las comisiones en el informe?',
+    answer: 'Porque el beneficio que aparece ya tiene descontada la comisión de éxito que has pagado durante el año. Las cifras son lo que realmente has ganado.\n\nEn cada retirada consta el importe que recibiste, ya sin la comisión. El detalle de cada comisión está en el justificante de su retirada.'
   }
 ];
 
@@ -79,7 +79,7 @@ export const AdminFiscalInfo: React.FC<{ clients: Array<{ id: string; label: str
           <li><b>El cliente elige</b> el año y qué quiere que conste: solo lo retirado o todo lo ganado en el año.</li>
           <li><b>Solo lo retirado:</b> elige también el cálculo. Proporcional (cada retirada lleva la parte de capital y de beneficio que tenía la inversión en ese momento) o primero el capital (lo retirado es capital hasta recuperar todo lo aportado).</li>
           <li><b>Todo lo ganado:</b> suma el beneficio publicado de cada mes del año.</li>
-          <li><b>Comisiones:</b> aparecen las que has marcado como cobradas en la pantalla de Comisiones, con el mismo cálculo.</li>
+          <li><b>Comisiones:</b> no salen como apartado. Las que has marcado como cobradas en la pantalla de Comisiones se restan del beneficio (en cada retirada, o en el mes en que se cobró si elige «todo lo ganado»), igual que en las inversiones especiales.</li>
           <li><b>Año en curso:</b> sale marcado como PROVISIONAL con los datos hasta el último cierre publicado.</li>
           <li><b>Los datos</b> son los publicados para el cliente (lo mismo que ve en su área), nunca cambios sin publicar.</li>
           <li><b>Sale siempre el aviso</b> de responsabilidad, y el cliente tiene que aceptarlo antes de descargar:<br /><span className="muted">{DISCLAIMER}</span></li>
