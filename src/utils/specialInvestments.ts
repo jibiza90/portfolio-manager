@@ -222,3 +222,15 @@ export const buildSpecialKpis = (state: SpecialInvestmentsState, excluded: (clie
     rows
   };
 };
+
+// Publicar solo las inversiones especiales: lo unico que se escribe en el informe de cada cliente.
+// Solo clientes con la pestaña activada y que ya tienen informe publicado.
+export const buildSpecialOnlyWrites = (
+  clientIds: string[],
+  publishedClientIds: Set<string>,
+  isEnabled: (clientId: string) => boolean,
+  state: SpecialInvestmentsState
+): Array<{ clientId: string; data: { specialInvestments: ClientSpecialInvestment[] } }> =>
+  clientIds
+    .filter((clientId) => isEnabled(clientId) && publishedClientIds.has(clientId))
+    .map((clientId) => ({ clientId, data: { specialInvestments: buildClientSpecialInvestments(state, clientId) } }));

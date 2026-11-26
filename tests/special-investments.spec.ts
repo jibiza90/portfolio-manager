@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   buildClientSpecialInvestments,
   buildSpecialKpis,
+  buildSpecialOnlyWrites,
   findConflict,
   sanitizeSpecialState,
   settleParticipant,
@@ -60,6 +61,17 @@ test('what each client receives never includes the commission % or the return %'
   expect(buildClientSpecialInvestments(STATE, 'client-999')).toEqual([]);
   // Se guarda en Firebase sin campos vacios y se vuelve a leer igual.
   expect(sanitizeSpecialState(toFirestoreSpecialState(STATE))).toEqual(STATE);
+});
+
+test('publishing from the special tab only writes the special investments', async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'ipad-mini', 'No depende de la pantalla.');
+  const enabled = (clientId: string) => clientId === 'client-901' || clientId === 'client-904';
+  const writes = buildSpecialOnlyWrites(['client-901', 'client-902', 'client-904'], new Set(['client-901', 'client-902']), enabled, STATE);
+  // client-902 no tiene la pestaña; client-904 no tiene informe publicado: no se toca ninguno de los dos.
+  expect(writes.map((write) => write.clientId)).toEqual(['client-901']);
+  // Solo el campo de inversiones especiales, nada de saldos ni meses.
+  expect(Object.keys(writes[0].data)).toEqual(['specialInvestments']);
+  expect(writes[0].data.specialInvestments).toEqual(buildClientSpecialInvestments(STATE, 'client-901'));
 });
 
 test('admin KPIs of special investments are kept apart', async ({}, testInfo) => {

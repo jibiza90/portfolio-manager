@@ -11,6 +11,7 @@ import { buildPendingCashMovements } from '../utils/pendingCashMovements';
 import { StaleWriteConflictError } from './writeConflict';
 import {
   buildClientSpecialInvestments,
+  buildSpecialOnlyWrites,
   EMPTY_SPECIAL_STATE,
   type ClientSpecialInvestment,
   type SpecialInvestmentsState
@@ -180,7 +181,8 @@ export const fetchClientPublicationState = async (): Promise<ClientPublicationSt
     contactsRevision: data.contactsRevision,
     publishedAt: data.publishedAt,
     publishedBy: data.publishedBy,
-    payloadVersion: Number(data.payloadVersion ?? 0)
+    payloadVersion: Number(data.payloadVersion ?? 0),
+    specialRevision: typeof data.specialRevision === 'string' ? data.specialRevision : ''
   };
 };
 
@@ -291,6 +293,27 @@ export const publishClientOverviews = async (
   batch.set(db.doc(PUBLICATION_DOC_PATH), publicationState);
   await batch.commit();
   return publicationState;
+};
+
+// Publica SOLO las inversiones especiales: cambia el campo specialInvestments de cada cliente y nada mas
+// (ni saldos, ni meses, ni nombres). Lo demas que haya pendiente sigue pendiente.
+export const publishSpecialInvestmentsOnly = async (
+  clients: Array<{ id: string }>,
+  specialState: SpecialInvestmentsState,
+  specialRevision: string
+): Promise<ClientPublicationState | null> => {
+  const docRef = db.doc(PUBLICATION_DOC_PATH);
+  const existingOverviews = await db.collection(CLIENT_OVERVIEW_COLLECTION).get();
+  const existingIds = new Set(existingOverviews.docs.map((overviewDoc) => overviewDoc.id));
+  const batch = db.batch();
+  // Solo clientes que ya tienen informe publicado: no se crea ningun informe a medias.
+  buildSpecialOnlyWrites(clients.map((client) => client.id), existingIds, hasSpecialInvestments, specialState)
+    .forEach(({ clientId, data }) => {
+      batch.set(db.collection(CLIENT_OVERVIEW_COLLECTION).doc(clientId), data, { merge: true });
+    });
+  batch.set(docRef, { specialRevision }, { merge: true });
+  await batch.commit();
+  return fetchClientPublicationState();
 };
 
 export const syncInitialClientOverviews = async (

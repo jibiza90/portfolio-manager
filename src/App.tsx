@@ -31,6 +31,7 @@ import {
   isValidLoginId,
   listClientAccessProfiles,
   publishClientOverviews,
+  publishSpecialInvestmentsOnly,
   provisionClientAccess,
   syncInitialClientOverviews,
   archiveClientAndRevokeAccess,
@@ -4206,10 +4207,13 @@ export default function App() {
     [contacts]
   );
   const recurringPendingCount = getPendingOccurrences(recurringWithdrawals.state, realMovementsByClient, toIso(new Date())).length;
+  const specialPublicationPending = Boolean(
+    publicationState && specialInvestments.loaded && (publicationState.specialRevision ?? '') !== specialRevision
+  );
   const publicationPending = publicationState
     ? publicationState.revision !== portfolioRevision ||
       publicationState.contactsRevision !== contactsRevision ||
-      (specialInvestments.loaded && (publicationState.specialRevision ?? '') !== specialRevision) ||
+      specialPublicationPending ||
       (publicationState.payloadVersion ?? 0) < CLIENT_PUBLICATION_PAYLOAD_VERSION
     : false;
 
@@ -4357,6 +4361,24 @@ export default function App() {
       setPublicationBusy(false);
     }
   };
+
+  // Boton de la pestaña "Inversiones especiales": publica solo eso, no los datos generales.
+  const handlePublishSpecialOnly = async () => {
+    if (!isPrimaryAdmin || publicationBusy || publicationLoading || !specialPublicationPending) return;
+    setPublicationBusy(true);
+    setPublicationError(null);
+    try {
+      const published = await publishSpecialInvestmentsOnly(CLIENTS, specialInvestments.state, specialRevision);
+      if (published) setPublicationState(published);
+      window.dispatchEvent(new CustomEvent('show-toast', { detail: 'Inversiones especiales publicadas. El resto no se ha tocado.' }));
+    } catch (error) {
+      console.error('No se pudieron publicar las inversiones especiales', error);
+      setPublicationError('No se pudo publicar. Las inversiones especiales siguen guardadas y pendientes.');
+    } finally {
+      setPublicationBusy(false);
+    }
+  };
+  const specialPublicationView = activeView === ESPECIALES_VIEW;
 
   useEffect(() => {
     if (!isPrimaryAdmin && (activeView === ACCESOS_VIEW || activeView === ACTIVIDAD_VIEW || activeView === BACKUP_VIEW || activeView === FISCAL_VIEW)) {
@@ -4777,21 +4799,27 @@ export default function App() {
       </div>
 
       {isPrimaryAdmin && !reportToken ? (
-        <section className={`client-publication-control glass-card ${publicationPending ? 'has-pending' : 'is-published'}`}>
+        <section className={`client-publication-control glass-card ${(specialPublicationView ? specialPublicationPending : publicationPending) ? 'has-pending' : 'is-published'}`}>
           <div className="client-publication-copy">
             <div className="client-publication-heading">
-              <span className="eyebrow">Publicación de clientes</span>
+              <span className="eyebrow">{specialPublicationView ? 'Publicación de inversiones especiales' : 'Publicación de clientes'}</span>
               <AutosaveIndicator status={portfolioSaveStatus} />
             </div>
             <strong>
               {publicationLoading
                 ? 'Comprobando estado...'
-                : publicationPending
-                  ? 'Cambios guardados pendientes de publicar'
-                  : 'Los clientes están actualizados'}
+                : specialPublicationView
+                  ? specialPublicationPending
+                    ? 'Inversiones especiales pendientes de publicar'
+                    : 'Las inversiones especiales están publicadas'
+                  : publicationPending
+                    ? 'Cambios guardados pendientes de publicar'
+                    : 'Los clientes están actualizados'}
             </strong>
             <p>
-              El autoguardado permanece activo. Los clientes solo reciben los cambios cuando confirmas la publicación.
+              {specialPublicationView
+                ? 'Desde aquí solo se publican las inversiones especiales. El resto de cambios no se envía a los clientes.'
+                : 'El autoguardado permanece activo. Los clientes solo reciben los cambios cuando confirmas la publicación.'}
             </p>
             <div className="client-publication-meta">
               <span>
@@ -4806,19 +4834,22 @@ export default function App() {
           <button
             type="button"
             className="client-publication-button"
-            onClick={() => { void openPublishCheck(); }}
+            onClick={() => { void (specialPublicationView ? handlePublishSpecialOnly() : openPublishCheck()); }}
             disabled={
               publicationLoading ||
               publicationBusy ||
-              !publicationPending ||
-              portfolioSaveStatus === 'error'
+              (specialPublicationView ? !specialPublicationPending : !publicationPending || portfolioSaveStatus === 'error')
             }
           >
             {publicationBusy
               ? 'Publicando...'
-              : publicationPending
-                ? 'Publicar actualización'
-                : 'Clientes actualizados'}
+              : specialPublicationView
+                ? specialPublicationPending
+                  ? 'Publicar inversiones especiales'
+                  : 'Inversiones especiales publicadas'
+                : publicationPending
+                  ? 'Publicar actualización'
+                  : 'Clientes actualizados'}
           </button>
         </section>
       ) : null}
