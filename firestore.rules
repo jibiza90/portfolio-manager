@@ -48,8 +48,10 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Quien tiene el enlace solo puede abrir ESE informe; pedir la lista de enlaces es solo del admin.
     match /reportLinks/{token} {
-      allow read: if isAdmin() || (resource.data.expiresAt is int && resource.data.expiresAt > request.time.toMillis());
+      allow get: if isAdmin() || (resource.data.expiresAt is int && resource.data.expiresAt > request.time.toMillis());
+      allow list: if isAdmin();
       allow create, update: if isAdmin() &&
         request.resource.data.expiresAt is int &&
         request.resource.data.expiresAt > request.time.toMillis();
