@@ -16,6 +16,15 @@ service cloud.firestore {
       return adminProfile();
     }
 
+    // Cuenta con acceso activo a la web (admin o cliente). Una cuenta creada por otra persona
+    // sin perfil no puede escribir nada, ni siquiera registros de entrada o descargas.
+    function activeMember() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/access_profiles/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/access_profiles/$(request.auth.uid)).data.role in ['admin', 'client'] &&
+        get(/databases/$(database)/documents/access_profiles/$(request.auth.uid)).data.active != false;
+    }
+
     function clientOwns(clientId) {
       return signedIn() &&
         exists(/databases/$(database)/documents/access_profiles/$(request.auth.uid)) &&
@@ -111,7 +120,7 @@ service cloud.firestore {
 
     match /auth_login_events/{eventId} {
       allow read: if isAdmin();
-      allow create: if signedIn() &&
+      allow create: if activeMember() &&
         request.resource.data.uid is string &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.email is string &&
@@ -125,7 +134,7 @@ service cloud.firestore {
 
     match /auth_presence/{uid} {
       allow read: if isAdmin();
-      allow create, update: if signedIn() &&
+      allow create, update: if activeMember() &&
         request.auth.uid == uid &&
         request.resource.data.keys().hasOnly(['uid', 'email', 'lastSeen', 'presenceVersion']) &&
         request.resource.data.uid == request.auth.uid &&
@@ -139,7 +148,7 @@ service cloud.firestore {
 
     match /report_download_events/{eventId} {
       allow read: if isAdmin();
-      allow create: if signedIn() &&
+      allow create: if activeMember() &&
         request.resource.data.keys().hasOnly([
           'uid', 'email', 'loginId', 'clientId', 'reportClientId', 'reportLabel',
           'periodStart', 'periodEnd', 'filename', 'reportUpdatedAt', 'downloadedAt'
