@@ -324,7 +324,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   const [accountView, setAccountView] = useState<'normal' | 'special'>('normal');
   const chooseAccountView = (view: 'normal' | 'special') => {
     setAccountView(view);
-    onAnalyticsEvent?.({ type: 'account_view', label: view === 'normal' ? 'Mi cuenta' : 'Inversión especial' });
+    onAnalyticsEvent?.({ type: 'account_view', label: view === 'normal' ? 'Mi cuenta' : 'Operaciones puntuales' });
   };
   const [report, setReport] = useState<ReportData | null>(reportData ?? null);
   const [loading, setLoading] = useState(!reportData);
@@ -2677,7 +2677,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
         {specialInvestments.length > 0 ? (
           <div className="report-account-switch" role="group" aria-label={t('Qué quieres ver')}>
             <button type="button" aria-pressed={accountView === 'normal'} onClick={() => chooseAccountView('normal')}>{t('Mi cuenta')}</button>
-            <button type="button" aria-pressed={accountView === 'special'} onClick={() => chooseAccountView('special')}>{t('Inversión especial')}</button>
+            <button type="button" aria-pressed={accountView === 'special'} onClick={() => chooseAccountView('special')}>{t('Operaciones puntuales')}</button>
           </div>
         ) : null}
 

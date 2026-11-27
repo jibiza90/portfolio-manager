@@ -7,7 +7,7 @@ import './SpecialInvestmentsPanel.css';
 
 const SpecialReceiptDialog = React.lazy(() => import('./SpecialReceipt').then((module) => ({ default: module.SpecialReceiptDialog })));
 
-// Pestaña "Inversión especial" del informe del cliente: lo que puso, cuando entro y, al cerrarse,
+// Pestaña "Operaciones puntuales" del informe del cliente (en el admin se llaman inversiones especiales): lo que puso, cuando entro y, al cerrarse,
 // lo que se le devuelve desglosado (capital + beneficio - comision). Sin % ni resultado parcial.
 
 interface Props {
@@ -45,10 +45,10 @@ export const SpecialInvestmentsPanel: React.FC<Props> = ({ clientId, holderName,
         const closed = investment.status === 'closed';
         const profit = investment.profit ?? 0;
         return (
-          <section className="sip-card" key={investment.id} aria-label={t('Inversión especial')}>
+          <section className="sip-card" key={investment.id} aria-label={t('Operación puntual')}>
             <header className="sip-head">
               <div>
-                <span className="sip-kicker">{t('Inversión especial')}</span>
+                <span className="sip-kicker">{t('Operación puntual')}</span>
                 <h3>{investment.name}</h3>
               </div>
               <span className={`sip-status ${closed ? 'is-closed' : 'is-open'}`}>{closed ? t('Finalizada') : t('En curso')}</span>

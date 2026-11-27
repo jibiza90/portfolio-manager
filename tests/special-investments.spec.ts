@@ -238,9 +238,10 @@ test('client sees his normal account by default and the special investment in it
   await expect(tabs.getByRole('button', { name: 'Mi cuenta' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-tour="resumen"]')).toBeVisible();
 
-  await tabs.getByRole('button', { name: 'Inversión especial' }).click();
+  await tabs.getByRole('button', { name: 'Operaciones puntuales' }).click();
   await expect(page.locator('[data-tour="resumen"]')).toHaveCount(0);
   const cards = page.locator('.sip-card');
+  await expect(cards.nth(0)).toContainText('Operación puntual');
   await expect(cards.nth(0)).toContainText('Oportunidad abril 2026');
   await expect(cards.nth(0)).toContainText('En curso');
   await expect(cards.nth(0)).toContainText('8.000,00 €');
@@ -267,7 +268,7 @@ test('client sees his normal account by default and the special investment in it
   // Justificante de la devolucion: desglose sin %.
   await cards.nth(1).getByRole('button', { name: 'Justificante de la devolución' }).click();
   const dialog = page.getByRole('dialog', { name: 'Justificante de operación' });
-  await expect(dialog.locator('.mr-compact')).toContainText('Devolución · Inversión especial');
+  await expect(dialog.locator('.mr-compact')).toContainText('Devolución · Operación puntual');
   await expect(dialog.locator('.mr-compact')).toContainText('10.920,00 €');
   await expect(dialog.locator('.mr-compact')).toContainText('80,00 €');
   for (const pageText of await dialog.locator('.mr-page').allInnerTexts()) expect(pageText).not.toContain('%');
@@ -286,8 +287,9 @@ test('special investment tab in Catalan', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mountClient(page, 'ca');
   const tabs = page.getByRole('group', { name: 'Què vols veure' });
-  await expect(tabs.getByRole('button')).toHaveText(['El meu compte', 'Inversió especial']);
-  await tabs.getByRole('button', { name: 'Inversió especial' }).click();
+  await expect(tabs.getByRole('button')).toHaveText(['El meu compte', 'Operacions puntuals']);
+  await tabs.getByRole('button', { name: 'Operacions puntuals' }).click();
+  await expect(page.locator('.sip-card').nth(0)).toContainText('Operació puntual');
   await expect(page.locator('.sip-card').nth(0)).toContainText('En curs');
   await expect(page.locator('.sip-card').nth(1)).toContainText('Total retornat');
   await expect(page.locator('.sip-movements tbody tr').nth(1)).toContainText('Devolució');

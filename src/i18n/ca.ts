@@ -584,11 +584,11 @@ export const CA: Record<string, string> = {
   'de beneficio.': 'de benefici.',
   'Entendido': 'Entesos',
 
-  // --- Inversiones especiales ---
+  // --- Operaciones puntuales (en el admin, inversiones especiales) ---
   'Qué quieres ver': 'Què vols veure',
   'Mi cuenta': 'El meu compte',
-  'Inversión especial': 'Inversió especial',
-  'Inversiones especiales': 'Inversions especials',
+  'Operación puntual': 'Operació puntual',
+  'Operaciones puntuales': 'Operacions puntuals',
   'En curso': 'En curs',
   'Finalizada': 'Finalitzada',
   'Fecha de entrada': 'Data d\'entrada',
@@ -597,14 +597,14 @@ export const CA: Record<string, string> = {
   'Total devuelto': 'Total retornat',
   'Devolución': 'Devolució',
   'Aportaciones y devoluciones': 'Aportacions i devolucions',
-  'Aportación · Inversión especial': 'Aportació · Inversió especial',
-  'Devolución · Inversión especial': 'Devolució · Inversió especial',
+  'Aportación · Operación puntual': 'Aportació · Operació puntual',
+  'Devolución · Operación puntual': 'Devolució · Operació puntual',
   'Justificante de la aportación': 'Justificant de l\'aportació',
   'Justificante de la devolución': 'Justificant de la devolució',
   'Justificante de devolución': 'Justificant de devolució',
   'Justificante de la devolución del {fecha}': 'Justificant de la devolució del {fecha}',
-  'Aportación a la inversión especial': 'Aportació a la inversió especial',
-  'Devolución de la inversión especial': 'Devolució de la inversió especial',
+  'Aportación a la operación puntual': 'Aportació a l\'operació puntual',
+  'Devolución de la operación puntual': 'Devolució de l\'operació puntual',
   'Con el detalle de la operación.': 'Amb el detall de l\'operació.',
-  'Incluye {importe} de beneficio de inversiones especiales.': 'Inclou {importe} de benefici d\'inversions especials.'
+  'Incluye {importe} de beneficio de operaciones puntuales.': 'Inclou {importe} de benefici d\'operacions puntuals.'
 };

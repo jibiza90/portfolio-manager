@@ -150,7 +150,7 @@ export const AnnualReturnsDocument = React.forwardRef<HTMLDivElement, DocumentPr
                     <span>{headlineLabel(report, t)}</span>
                     <strong>{eur(report.headline)}</strong>
                     <p>{t('Criterio elegido por el titular:')} {criterionText(report, t)}</p>
-                    {report.specialRows.length ? <p>{t('Incluye {importe} de beneficio de inversiones especiales.', { importe: eur(report.specialNetProfit) })}</p> : null}
+                    {report.specialRows.length ? <p>{t('Incluye {importe} de beneficio de operaciones puntuales.', { importe: eur(report.specialNetProfit) })}</p> : null}
                   </div>
                   <dl className="ar-strip">
                     <div><dt>{t('Saldo al 1 de enero de {anio}', { anio: report.year })}</dt><dd>{eur(report.startBalance)}</dd></div>
@@ -166,9 +166,9 @@ export const AnnualReturnsDocument = React.forwardRef<HTMLDivElement, DocumentPr
                 <>
                   {report.specialRows.length ? (
                     <>
-                      <h2 className="ar-section">{t('Inversiones especiales')}</h2>
+                      <h2 className="ar-section">{t('Operaciones puntuales')}</h2>
                       <table className="ar-table">
-                        <thead><tr><th>{t('Inversión especial')}</th><th>{t('Fecha de devolución')}</th><th>{t('Beneficio')}</th></tr></thead>
+                        <thead><tr><th>{t('Operación puntual')}</th><th>{t('Fecha de devolución')}</th><th>{t('Beneficio')}</th></tr></thead>
                         <tbody>
                           {report.specialRows.map((row) => <tr key={row.id}><td>{row.name}</td><td>{dateEs(row.closeIso)}</td><td className={row.netProfit < 0 ? 'is-neg' : 'is-strong'}>{signed(row.netProfit)}</td></tr>)}
                           {report.specialRows.length > 1 ? <tr className="ar-total"><td>{t('Total')}</td><td /><td>{signed(report.specialNetProfit)}</td></tr> : null}

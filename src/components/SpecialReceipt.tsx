@@ -52,8 +52,8 @@ const ExtendedDoc = React.forwardRef<HTMLDivElement, DocProps>(({ data, number, 
   return (
     <div ref={ref} className="mr-page mr-extended" style={SIZES.extended}>
       <div className="mr-head"><strong>JIGSA Capital Brokering - FZCO</strong><span>{t('Justificante de operación')}</span></div>
-      <div className="mr-kicker">{t('Inversión especial')}</div>
-      <h1>{isContribution ? t('Aportación a la inversión especial') : t('Devolución de la inversión especial')}</h1>
+      <div className="mr-kicker">{t('Operación puntual')}</div>
+      <h1>{isContribution ? t('Aportación a la operación puntual') : t('Devolución de la operación puntual')}</h1>
       <span className={`mr-tag ${isContribution ? 'is-in' : 'is-out'}`}>{isContribution ? t('Aportación') : t('Devolución')}</span>
       <dl className="mr-meta">
         <div><dt>{t('Titular')}</dt><dd>{holderName}</dd></div>
@@ -70,8 +70,8 @@ const ExtendedDoc = React.forwardRef<HTMLDivElement, DocProps>(({ data, number, 
       <h2>{t('Detalle de la operación')}</h2>
       <table className="mr-table">
         <tbody>
-          <tr><td className="mr-muted">{t('Tipo de operación')}</td><td>{isContribution ? t('Aportación · Inversión especial') : t('Devolución · Inversión especial')}</td></tr>
-          <tr><td className="mr-muted">{t('Inversión especial')}</td><td>{investment.name}</td></tr>
+          <tr><td className="mr-muted">{t('Tipo de operación')}</td><td>{isContribution ? t('Aportación · Operación puntual') : t('Devolución · Operación puntual')}</td></tr>
+          <tr><td className="mr-muted">{t('Operación puntual')}</td><td>{investment.name}</td></tr>
           <tr><td className="mr-muted">{t('Fecha de entrada')}</td><td>{shortDate(investment.startIso)}</td></tr>
           {isContribution ? (
             <tr className="mr-total"><td>{t('Importe aportado')}</td><td>{eur(investment.amount)}</td></tr>
@@ -104,7 +104,7 @@ const CompactDoc = React.forwardRef<HTMLDivElement, DocProps>(({ data, number, h
       <div className="mr-top"><strong>JIGSA Capital Brokering - FZCO</strong><b>{isContribution ? t('Justificante de aportación') : t('Justificante de devolución')}</b><span>{number}</span></div>
       <div className="mr-mid">
         <div>
-          <div className="mr-big"><span>{isContribution ? t('Aportación · Inversión especial') : t('Devolución · Inversión especial')}</span><strong>{eur(isContribution ? investment.amount : investment.returned ?? 0)}</strong><small>{formatLongDay(iso, lang)}</small></div>
+          <div className="mr-big"><span>{isContribution ? t('Aportación · Operación puntual') : t('Devolución · Operación puntual')}</span><strong>{eur(isContribution ? investment.amount : investment.returned ?? 0)}</strong><small>{formatLongDay(iso, lang)}</small></div>
           <div className="mr-who"><div>{t('Titular:')} <b>{holderName}</b></div><div>{t('Código de cliente:')} <b>{clientCode}</b></div><div>{t('Emitido el {fecha}', { fecha: todayLabel(issuedAt) })}</div></div>
         </div>
         <table className="mr-table">
@@ -154,7 +154,7 @@ export const SpecialReceiptDialog: React.FC<{
     if (!page || busy) return;
     setBusy(true);
     setError(null);
-    const filename = `justificante-inversion-especial-${isContribution ? 'aportacion' : 'devolucion'}-${iso}-${clientCode}${format === 'compact' ? '-resumido' : ''}.pdf`;
+    const filename = `justificante-operacion-puntual-${isContribution ? 'aportacion' : 'devolucion'}-${iso}-${clientCode}${format === 'compact' ? '-resumido' : ''}.pdf`;
     try {
       await exportReceipt(page, format, filename);
       onDownloaded?.({ filename, format });
