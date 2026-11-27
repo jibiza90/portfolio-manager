@@ -4192,7 +4192,8 @@ export default function App() {
     const text = JSON.stringify(toFirestoreSpecialState(specialInvestments.state));
     let hash = 5381;
     for (let index = 0; index < text.length; index += 1) hash = ((hash * 33) ^ text.charCodeAt(index)) >>> 0;
-    return `esp-${hash.toString(36)}-${text.length}`;
+    // "todos": desde el 27/11/2026 las ven todos los clientes (antes solo demo1); asi vuelve a salir pendiente de publicar.
+    return `esp-${hash.toString(36)}-${text.length}-todos`;
   }, [specialInvestments.state]);
   const specialClients = useMemo(
     () => CLIENTS.filter((client) => client.id !== 'client-demo').map((client) => ({ id: client.id, label: getClientDisplayName(client.id, contacts) })),
