@@ -159,6 +159,7 @@ export function buildMonthlyStatsForMonths(
     finalEnd?: number;
     hasIncrementReturnOverride?: boolean;
     hasDecrementReturnOverride?: boolean;
+    hasDecrement?: boolean;
     manualReturnAdjustment?: number;
   }>();
   const twrByMonth = new Map(calculateAllMonthsTWR(scopedRows).map((item) => [item.month, item.twr]));
@@ -185,6 +186,7 @@ export function buildMonthlyStatsForMonths(
     if ((row.decrement ?? 0) > 0 && row.decrementReturnPct !== undefined) {
       entry.hasDecrementReturnOverride = true;
     }
+    if ((row.decrement ?? 0) > 0) entry.hasDecrement = true;
     const manualReturnPct = normalizeMonthlyReturnPct(row.manualProfitPct);
     if (manualReturnPct !== undefined) {
       entry.manualReturnAdjustment = (entry.manualReturnAdjustment ?? 0) + manualReturnPct;
@@ -242,6 +244,9 @@ export function buildMonthlyStatsForMonths(
         finalEnd = historyEntry.finalBalance;
         baseStart = historyEntry.finalBalance / (1 + effectiveHistoryReturn);
         profit = historyEntry.finalBalance - baseStart;
+      } else if (derivedEntry?.hasDecrement) {
+        // Mes con retirada: lo retirado ya no da beneficio ese mes. Se conserva el beneficio de la ficha
+        // (antes salia saldo inicial x rentabilidad, de mas, y no cuadraba con el saldo final).
       } else if (derivedEntry?.hasIncrementReturnOverride) {
         // El historico fija la rentabilidad mensual, pero cada ingreso con override
         // aporta su propio beneficio en euros; conservamos el saldo/profit derivado.

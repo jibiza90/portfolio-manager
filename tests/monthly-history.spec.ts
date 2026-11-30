@@ -127,3 +127,27 @@ test('admin client page uses the own return of a client who started that month, 
   // Cliente con meses anteriores: la general del historico.
   expect(getClientMonthReturnPct({ '2026-09-01': { increment: 10_000 }, ...movements }, history, '2026-10')).toBeCloseTo(0.0518, 10);
 });
+
+test('a withdrawal month shows the same profit to the client as on the admin page, and it matches the balance', () => {
+  // Datos inventados: 100.000 en octubre, retira 4.000 el 2 de noviembre; noviembre al 5 %.
+  const movements = {
+    'client-090': {
+      '2026-10-01': { increment: 100_000 },
+      '2026-11-02': { decrement: 4_000 }
+    }
+  };
+  const history = { 'client-090': { '2026-10': { returnPct: 0 }, '2026-11': { returnPct: 0.05 } } };
+  const snapshot = buildSnapshot({}, movements, history);
+  const rows = snapshot.clientRowsById['client-090'];
+  const months = ['2026-10', '2026-11'];
+  const client = buildMonthlyStatsForMonths(rows, history['client-090'], months, { forceHistoryReturn: true })
+    .monthlyStats.find((point) => point.monthKey === '2026-11');
+  const admin = buildMonthlyStatsForMonths(rows, history['client-090'], months)
+    .monthlyStats.find((point) => point.monthKey === '2026-11');
+
+  // Lo retirado ya no da beneficio ese mes: 96.000 x 5 % = 4.800 (antes el cliente veia 5.000).
+  expect(client?.profit).toBeCloseTo(4_800, 6);
+  expect(client?.profit).toBeCloseTo(admin?.profit ?? 0, 6);
+  expect(client?.profitPct).toBeCloseTo(5, 8);
+  expect(client?.endBalance).toBeCloseTo(100_000 - 4_000 + 4_800, 6);
+});
