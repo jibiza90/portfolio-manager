@@ -53,6 +53,8 @@ const PROFIT_TOLERANCE = 1;
 const GENERAL_TOLERANCE = 0.5;
 // Si el mes anterior ya se separaba mas que esto de la general, es un cliente con rentabilidad propia habitual.
 const USUAL_DIFFERENCE = 0.1;
+// Desde aqui se revisan todos los meses (lo anterior tiene diferencias antiguas que se dejan como estan).
+const FULL_CHECK_FROM = '2026-04';
 
 export const buildPublicationCheck = ({
   clientIds,
@@ -141,6 +143,39 @@ export const buildPublicationCheck = ({
         add('warning', `Tu ficha y lo que verá el cliente no coinciden en ${label}: ficha ${pct(adminTarget.profitPct)} (${formatCurrency(adminTarget.profit)}), cliente ${pct(target.profitPct)} (${formatCurrency(target.profit)}).`);
       }
     }
+
+    // Todos los meses desde abril 2026 (no solo el que se publica), con dos reglas:
+    // 1) saldo del mes anterior + aportado - retirado + beneficio = saldo a final de mes (lo que ve el cliente);
+    // 2) tu ficha y lo que vera el cliente dicen el mismo beneficio y el mismo %.
+    // Asi un fallo de calculo avisa antes de que lo vea ningun cliente, aunque no sea en el ultimo mes.
+    const fullMonths = Array.from(new Set([...clientRows.map((row) => row.iso.slice(0, 7)), ...Object.keys(history)])).sort();
+    const fichaByMonth = new Map(buildMonthlyStatsForMonths(clientRows, history, fullMonths).monthlyStats
+      .filter((item) => item.hasData).map((item) => [item.monthKey, item]));
+    const notBalanced: string[] = [];
+    const notMatching: string[] = [];
+    let previousEnd: number | undefined;
+    stats.forEach((item) => {
+      if (item.monthKey >= FULL_CHECK_FROM && previousEnd !== undefined) {
+        const monthMoves = report.movements.filter((movement) => movement.iso.startsWith(`${item.monthKey}-`));
+        const added = monthMoves.filter((movement) => movement.type === 'increment').reduce((sum, movement) => sum + movement.amount, 0);
+        const removed = monthMoves.filter((movement) => movement.type === 'decrement').reduce((sum, movement) => sum + movement.amount, 0);
+        const expectedEnd = previousEnd + added - removed + item.profit;
+        if (Math.abs(expectedEnd - item.endBalance) > PROFIT_TOLERANCE) {
+          notBalanced.push(`${longMonthLabel(item.monthKey)} (${formatCurrency(previousEnd)} + ${formatCurrency(added)} - ${formatCurrency(removed)} + ${formatCurrency(item.profit)} da ${formatCurrency(expectedEnd)}, pero termina en ${formatCurrency(item.endBalance)})`);
+        }
+      }
+      const ficha = fichaByMonth.get(item.monthKey);
+      if (item.monthKey >= FULL_CHECK_FROM && ficha && item.monthKey !== month &&
+        (Math.abs(ficha.profit - item.profit) > PROFIT_TOLERANCE || Math.abs(ficha.profitPct - item.profitPct) > PCT_TOLERANCE)) {
+        notMatching.push(`${longMonthLabel(item.monthKey)}: ficha ${pct(ficha.profitPct)} (${formatCurrency(ficha.profit)}), cliente ${pct(item.profitPct)} (${formatCurrency(item.profit)})`);
+      }
+      previousEnd = item.endBalance;
+    });
+    if (previousEnd !== undefined && Math.abs(previousEnd - report.saldo) > PROFIT_TOLERANCE) {
+      notBalanced.push(`el saldo (${formatCurrency(report.saldo)}) no es el del último mes (${formatCurrency(previousEnd)})`);
+    }
+    if (notBalanced.length > 0) add('error', `No cuadra el saldo: ${notBalanced.join(' · ')}.`);
+    if (notMatching.length > 0) add('error', `Tu ficha y lo que verá el cliente no coinciden: ${notMatching.join(' · ')}.`);
 
     // Meses que ya estaban publicados y cambian ahora.
     const before = published[clientId]?.monthlyStats?.filter((item) => item.hasData && item.month) ?? [];

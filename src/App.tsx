@@ -1978,37 +1978,28 @@ function ClientPanel({ clientId, focusDate, contacts, setAlertMessage, canPrevie
     };
   }, [statsRows, monthlyHistory, trackedMonthKeys]);
 
-  // Buscar último mes con beneficio distinto de 0, o el último disponible
-  const latestProfitMonth = (() => {
+  // Ultimo mes cerrado (con rentabilidad puesta), igual que el informe del cliente. Antes se buscaba el ultimo mes
+  // con beneficio distinto de 0 y una miga de redondeo de un mes aun abierto lo enseñaba como 0 € y 0 %.
+  const latestClosedMonth = (() => {
     for (let i = analytics.monthly.length - 1; i >= 0; i--) {
-      if (analytics.monthly[i].profit !== 0) return analytics.monthly[i];
+      if (getClientMonthReturn(analytics.monthly[i].month) !== undefined) return analytics.monthly[i];
     }
     return analytics.monthly[analytics.monthly.length - 1];
   })();
-  
-  // Buscar último mes con rentabilidad distinta de 0, o el último disponible
-  const latestReturnMonth = (() => {
-    for (let i = analytics.monthly.length - 1; i >= 0; i--) {
-      if (analytics.monthly[i].retPct !== 0) return analytics.monthly[i];
-    }
-    return analytics.monthly[analytics.monthly.length - 1];
-  })();
+  const latestProfitMonth = latestClosedMonth;
+  const latestReturnMonth = latestClosedMonth;
 
   // Calcular TWR (Time-Weighted Return)
   const twrData = useMemo(() => {
     const ytdResult = calculateTWR(statsRows);
-    const overrideMonths = new Set(
-      statsRows
-        .filter((row) => (row.increment ?? 0) > 0 && row.incrementReturnPct !== undefined)
-        .map((row) => row.iso.slice(0, 7))
-    );
+    // Cada mes con rentabilidad puesta cuenta con ese % (mas el ajuste manual), igual que lo ve el cliente.
+    // Antes solo se hacia en algunos meses y, con una retirada, el % calculado con los saldos se inflaba
+    // (p. ej. 9,02 % en un mes del 2,81 %).
     const monthlyTWR = calculateAllMonthsTWR(statsRows).map((item) => {
       const manualReturnAdjustment = statsRows
         .filter((row) => row.iso.startsWith(item.month))
         .reduce((sum, row) => sum + (normalizeMonthlyReturnPct(row.manualProfitPct) ?? 0), 0);
-      const historyReturn = overrideMonths.has(item.month) || manualReturnAdjustment !== 0
-        ? getClientMonthReturn(item.month)
-        : undefined;
+      const historyReturn = getClientMonthReturn(item.month);
       return historyReturn === undefined ? item : { ...item, twr: historyReturn + manualReturnAdjustment };
     });
     const adjustedTwr = monthlyTWR.length
