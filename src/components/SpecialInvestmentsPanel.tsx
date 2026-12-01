@@ -24,7 +24,8 @@ export const SpecialInvestmentsPanel: React.FC<Props> = ({ clientId, holderName,
   const { t } = useLang();
   const [receipt, setReceipt] = useState<ReceiptRequest>(null);
 
-  // Aportaciones y devoluciones, de la mas reciente a la mas antigua.
+  // Aportaciones y devoluciones por fecha, de la mas antigua a la mas reciente: primero entra el dinero y luego vuelve.
+  // El mismo dia, la aportacion va antes que la devolucion.
   const movements = investments
     .flatMap((investment) => [
       { key: `${investment.id}-in`, iso: investment.startIso, investment, kind: 'contribution' as const, amount: investment.amount },
@@ -32,7 +33,7 @@ export const SpecialInvestmentsPanel: React.FC<Props> = ({ clientId, holderName,
         ? [{ key: `${investment.id}-out`, iso: investment.closeIso, investment, kind: 'return' as const, amount: investment.returned ?? 0 }]
         : [])
     ])
-    .sort((a, b) => b.iso.localeCompare(a.iso) || (a.kind === 'return' ? -1 : 1));
+    .sort((a, b) => a.iso.localeCompare(b.iso) || (a.kind === b.kind ? 0 : a.kind === 'contribution' ? -1 : 1));
 
   const openReceipt = (investment: ClientSpecialInvestment, kind: 'contribution' | 'return') => {
     setReceipt({ investment, kind });

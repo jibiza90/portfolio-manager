@@ -257,10 +257,11 @@ test('client sees his normal account by default and the special investment in it
   // Nunca el % de comision ni la rentabilidad.
   const text = await page.locator('.sip-root').innerText();
   expect(text).not.toContain('%');
+  // Por fecha: primero entra el dinero y luego vuelve.
   await expect(page.locator('.sip-movements tbody tr')).toHaveText([
-    '02/04/2026Aportación8.000,00 €',
+    '09/03/2026Aportación10.000,00 €',
     '27/03/2026Devolución10.920,00 €',
-    '09/03/2026Aportación10.000,00 €'
+    '02/04/2026Aportación8.000,00 €'
   ]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   expect(overflow).toBe(false);
