@@ -10415,8 +10415,8 @@ select {
   }
 }
 
-@media (max-width: 760px) {
-  /* Ningun bloque puede ensanchar la pagina: lo ancho se mueve dentro de su propia caja. */
+@media (max-width: 900px) {
+  /* Movil y tablet pequeña: ningun bloque puede ensanchar la pagina; lo ancho se mueve dentro de su propia caja. */
   .app-shell > *,
   .comisiones-container,
   .informes-container,
@@ -10543,5 +10543,25 @@ select {
   .data-table > .table-header,
   .data-table > .table-row {
     min-width: max-content;
+  }
+}
+
+/* Tablet pequeña (iPad mini): Info Clientes y Mensajes en una columna, como en el movil. */
+@media (max-width: 900px) {
+  .info-clients-container {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .info-sidebar .info-list {
+    max-height: 42vh;
+    overflow-y: auto;
+  }
+
+  .info-detail,
+  .info-section,
+  .info-section > * {
+    min-width: 0;
+    max-width: 100%;
   }
 }

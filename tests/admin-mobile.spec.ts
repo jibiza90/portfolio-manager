@@ -54,8 +54,7 @@ const cutElements = (page: Page) => page.evaluate(() => {
 
 const VIEWS = ['Info Clientes', 'Comisiones', 'Ingresos y retiradas', 'Inversiones especiales', 'KPIs', 'Auditoría', 'Informes', 'Estadísticas', 'Seguimiento', 'Mensajes', 'General'];
 
-test('on an iPhone the admin menu opens with a tap and no screen is wider than the phone', async ({ page }, testInfo) => {
-  test.skip(!testInfo.project.name.startsWith('iphone-13'), 'Checked on iPhone, upright and sideways.');
+test('on phones and tablets the admin menu opens with a tap and no screen is wider than the screen', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await mountAdmin(page);
   expect(await cutElements(page)).toEqual([]);
