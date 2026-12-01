@@ -13,9 +13,11 @@ import {
   buildClientSpecialInvestments,
   buildSpecialOnlyWrites,
   EMPTY_SPECIAL_STATE,
+  sanitizeClientSpecialInvestments,
   type ClientSpecialInvestment,
   type SpecialInvestmentsState
 } from '../utils/specialInvestments';
+import type { PublishedOverviewLike } from '../utils/publicationDiff';
 
 const DOC_PATH = 'portfolio/state';
 const PUBLICATION_DOC_PATH = 'portfolio/client-publication';
@@ -171,6 +173,45 @@ export const fetchPublishedReports = async (): Promise<Record<string, Record<str
   const snapshot = await db.collection(CLIENT_OVERVIEW_COLLECTION).get();
   return Object.fromEntries(snapshot.docs.map((doc) => [doc.id, (doc.data().report as Record<string, unknown> | null | undefined) ?? null]));
 };
+
+// "Ver qué cambia": lo que ve hoy cada cliente (nombre, informe y operaciones puntuales). Solo lee.
+export const fetchPublishedOverviews = async (): Promise<Record<string, PublishedOverviewLike>> => {
+  const snapshot = await db.collection(CLIENT_OVERVIEW_COLLECTION).get();
+  return Object.fromEntries(snapshot.docs.map((doc) => {
+    const data = doc.data();
+    return [doc.id, {
+      clientName: typeof data.clientName === 'string' ? data.clientName : undefined,
+      report: (data.report as PublishedOverviewLike['report']) ?? null,
+      specialInvestments: sanitizeClientSpecialInvestments(data.specialInvestments)
+    }];
+  }));
+};
+
+// Lo que vera cada cliente si se publica ahora: se monta igual que al publicar, pero no se guarda nada.
+export const buildPendingOverviews = (
+  snapshot: PortfolioSnapshot,
+  clients: Array<{ id: string; name: string }>,
+  monthlyHistoryByClient: Record<string, Record<string, MonthlyHistoryEntry>>,
+  contacts: Record<string, ClientContactInfo>,
+  specialState: SpecialInvestmentsState,
+  published: Record<string, PublishedOverviewLike>
+): Record<string, PublishedOverviewLike> =>
+  Object.fromEntries(clients.map((client) => {
+    const previousName = published[client.id]?.clientName?.trim();
+    const displayName = contactFullName(contacts[client.id]) ||
+      (isMeaningfulDisplayName(previousName) ? previousName : '') ||
+      client.name;
+    const overview = buildClientOverview(
+      snapshot,
+      client.id,
+      displayName ?? client.name,
+      monthlyHistoryByClient[client.id] ?? {},
+      { ...(contacts[client.id] ?? {}) },
+      undefined,
+      hasSpecialInvestments(client.id) ? buildClientSpecialInvestments(specialState, client.id) : []
+    );
+    return [client.id, { clientName: overview.clientName, report: overview.report, specialInvestments: overview.specialInvestments }];
+  }));
 
 export const fetchClientPublicationState = async (): Promise<ClientPublicationState | null> => {
   const doc = await db.doc(PUBLICATION_DOC_PATH).get();

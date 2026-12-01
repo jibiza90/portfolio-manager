@@ -27,6 +27,8 @@ import {
   fetchClientContributionJourneyVisibility,
   fetchClientPublicationState,
   fetchPublishedReports,
+  fetchPublishedOverviews,
+  buildPendingOverviews,
   ensureClientPublicationBaseline,
   isValidLoginId,
   listClientAccessProfiles,
@@ -53,6 +55,8 @@ import { AdminSpecialInvestmentsView } from './components/AdminSpecialInvestment
 import { toFirestoreSpecialState } from './utils/specialInvestments';
 import { getPendingOccurrences, toIso } from './utils/recurringWithdrawals';
 import { PublicationCheckDialog } from './components/PublicationCheckDialog';
+import { PendingChangesPanel } from './components/PendingChangesPanel';
+import { buildPublicationDiff } from './utils/publicationDiff';
 import { buildPublicationCheck, type PublicationCheck, type PublishedReport } from './utils/publicationCheck';
 import { CLIENT_ORIGINS } from './utils/fundBuyerKpis';
 import {
@@ -4383,6 +4387,21 @@ export default function App() {
   };
   const specialPublicationView = activeView === ESPECIALES_VIEW;
 
+  // "Ver qué cambia": compara lo publicado con lo que verá cada cliente si se publica ahora. Solo lee.
+  const loadPendingChanges = async () => {
+    await waitForPendingPortfolioSave();
+    const state = usePortfolioStore.getState();
+    const published = await fetchPublishedOverviews();
+    const realClients = CLIENTS.filter((client) => !isDemoClient(client.id));
+    const next = buildPendingOverviews(state.snapshot, realClients, state.monthlyHistoryByClient, contacts, specialInvestments.state, published);
+    return buildPublicationDiff({
+      clientIds: realClients.map((client) => client.id),
+      published,
+      next,
+      only: specialPublicationView ? 'special' : undefined
+    });
+  };
+
   useEffect(() => {
     if (!isPrimaryAdmin && (activeView === ACCESOS_VIEW || activeView === ACTIVIDAD_VIEW || activeView === BACKUP_VIEW || activeView === FISCAL_VIEW)) {
       setActiveView(GENERAL_OPTION);
@@ -4854,6 +4873,16 @@ export default function App() {
                   ? 'Publicar actualización'
                   : 'Clientes actualizados'}
           </button>
+          {!publicationLoading && (specialPublicationView ? specialPublicationPending : publicationPending) ? (
+            <PendingChangesPanel
+              key={specialPublicationView ? 'special' : 'all'}
+              load={loadPendingChanges}
+              nameOf={(clientId) => getClientDisplayName(clientId, contacts)}
+              emptyText={specialPublicationView
+                ? 'Ningún cliente verá cambios en sus operaciones puntuales.'
+                : 'Ningún cliente verá ningún número distinto: solo hay cambios internos (por ejemplo, una mejora de la web o datos que no salen en su informe).'}
+            />
+          ) : null}
         </section>
       ) : null}
 
