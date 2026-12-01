@@ -10476,6 +10476,40 @@ select {
     min-width: max-content;
   }
 
+  /* Selector de cliente de arriba y botones de la ficha: caben en moviles estrechos. */
+  .hero-side,
+  .hero-client-picker {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .hero-side {
+    flex-wrap: wrap;
+  }
+
+  .hero-client-picker {
+    flex: 1 1 100%;
+  }
+
+  .panel-actions {
+    flex-wrap: wrap;
+  }
+
+  /* KPIs: las tarjetas bajan a una columna si no caben dos. */
+  .kp-root .kp-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  }
+
+  .kp-root .kp-columns {
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  }
+
+  .kp-section,
+  .kp-section > *,
+  .kp-root > * {
+    min-width: 0;
+  }
+
   /* Formularios en una sola columna y sin anchos fijos. */
   .info-form,
   .info-form.two-cols,
@@ -10564,4 +10598,32 @@ select {
     min-width: 0;
     max-width: 100%;
   }
+
+  /* Mensajes y fichas: nada dentro puede empujar mas alla del ancho (cajas de texto y campos incluidos). */
+  .info-detail * {
+    min-width: 0;
+  }
+
+  .info-detail textarea,
+  .info-detail input,
+  .info-detail select {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .info-detail textarea {
+    width: 100%;
+  }
+}
+
+/* "Ver como cliente" del admin: la vista va por encima de todo el admin, y lo que abre el informe
+   (justificantes y ayudas) tiene que salir por encima de la vista; si no, se abria debajo y no se veia. */
+body:has(.admin-client-report-preview) .mr-overlay,
+body:has(.admin-client-report-preview) .report-pro-chart-overlay,
+body:has(.admin-client-report-preview) .report-pro-notice-overlay {
+  z-index: 2147483640;
+}
+
+body:has(.admin-client-report-preview) .report-pro-viewport-tooltip {
+  z-index: 2147483645;
 }

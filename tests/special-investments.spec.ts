@@ -295,3 +295,41 @@ test('special investment tab in Catalan', async ({ page }, testInfo) => {
   await expect(page.locator('.sip-card').nth(1)).toContainText('Total retornat');
   await expect(page.locator('.sip-movements tbody tr').nth(1)).toContainText('Devolució');
 });
+
+test('from the admin "view as client" the receipts open on top of the preview', async ({ page }, testInfo) => {
+  test.skip(!['ipad-mini', 'iphone-13'].includes(testInfo.project.name), 'Tablet y móvil.');
+  if (testInfo.project.name === 'ipad-mini') await page.setViewportSize({ width: 1440, height: 1000 });
+  await mountClient(page, 'es');
+  // Igual que la vista del admin: una capa fija por encima de todo con el informe dentro.
+  await page.evaluate(() => {
+    const preview = document.createElement('div');
+    preview.className = 'admin-client-report-preview';
+    preview.setAttribute('role', 'dialog');
+    preview.style.background = 'transparent';
+    preview.style.pointerEvents = 'none';
+    document.body.appendChild(preview);
+    const root = document.getElementById('root')!;
+    preview.appendChild(root);
+    root.style.pointerEvents = 'auto';
+    root.style.overflow = 'auto';
+    root.style.height = '100vh';
+  });
+  await page.getByRole('group', { name: 'Qué quieres ver' }).getByRole('button', { name: 'Operaciones puntuales' }).click();
+  const isOnTop = () => page.evaluate(() => {
+    const el = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+    return Boolean(el?.closest('.mr-overlay'));
+  });
+
+  await page.locator('.sip-card').nth(1).getByRole('button', { name: 'Justificante de la aportación' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Justificante de operación' });
+  await expect(dialog.locator('.mr-compact')).toContainText('Aportación · Operación puntual');
+  expect(await isOnTop()).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('justificante-aportacion.png') });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await page.locator('.sip-card').nth(1).getByRole('button', { name: 'Justificante de la devolución' }).click();
+  await expect(dialog.locator('.mr-compact')).toContainText('Devolución · Operación puntual');
+  expect(await isOnTop()).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('justificante-devolucion.png') });
+});
