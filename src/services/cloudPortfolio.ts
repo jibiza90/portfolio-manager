@@ -1,7 +1,7 @@
 import { Movement, MonthlyHistoryEntry, PersistedState, PortfolioSnapshot } from '../types';
 import { hasSpecialInvestments, isDemoClient } from '../constants/clients';
 import { auth, db, firebase, firebaseConfig, functions } from './firebaseApp';
-import { buildClientReportData, toClientReportPayload, type ClientContactInfo } from '../utils/clientReport';
+import { buildClientReportData, getLastClosedMonth, toClientReportPayload, type ClientContactInfo } from '../utils/clientReport';
 import { getDominantMonthlyReturn } from '../utils/monthlyHistory';
 import {
   getInitialClientPosition,
@@ -83,6 +83,12 @@ const buildGeneralReferenceMonthly = (
     .filter((item): item is GeneralReferenceMonth => item.returnPct !== undefined);
 };
 
+// Aportaciones y retiradas de cada dia, sacadas de las filas del cliente.
+const movementsFromRows = (rows: PortfolioSnapshot['clientRowsById'][string]): Record<string, Movement> =>
+  Object.fromEntries(rows
+    .filter((row) => (row.increment ?? 0) > 0 || (row.decrement ?? 0) > 0)
+    .map((row) => [row.iso, { increment: row.increment, decrement: row.decrement }]));
+
 const buildClientOverview = (
   snapshot: PortfolioSnapshot,
   clientId: string,
@@ -90,7 +96,8 @@ const buildClientOverview = (
   monthlyHistory: Record<string, MonthlyHistoryEntry>,
   contact?: ClientContactInfo,
   generalReferenceMonthly?: GeneralReferenceMonth[],
-  specialInvestments?: ClientSpecialInvestment[]
+  specialInvestments?: ClientSpecialInvestment[],
+  closedThrough?: string
 ) => {
   const localContact = contact ?? readLocalContacts()[clientId];
   const displayName = contactFullName(localContact) || clientName;
@@ -100,7 +107,8 @@ const buildClientOverview = (
     localContact ? { [clientId]: localContact } : {},
     snapshot,
     { [clientId]: monthlyHistory },
-    displayName
+    displayName,
+    closedThrough
   );
 
   return {
@@ -208,7 +216,8 @@ export const buildPendingOverviews = (
       monthlyHistoryByClient[client.id] ?? {},
       { ...(contacts[client.id] ?? {}) },
       undefined,
-      hasSpecialInvestments(client.id) ? buildClientSpecialInvestments(specialState, client.id) : []
+      hasSpecialInvestments(client.id) ? buildClientSpecialInvestments(specialState, client.id) : [],
+      getLastClosedMonth(monthlyHistoryByClient)
     );
     return [client.id, { clientName: overview.clientName, report: overview.report, specialInvestments: overview.specialInvestments }];
   }));
@@ -296,6 +305,7 @@ export const publishClientOverviews = async (
     ])
   );
   const generalReferenceMonthly = buildGeneralReferenceMonthly(clients, monthlyHistoryByClient);
+  const closedThrough = getLastClosedMonth(monthlyHistoryByClient);
   const batch = db.batch();
   clients.forEach((client) => {
     const storedDisplayName = profileByClientId.get(client.id)?.displayName?.trim();
@@ -311,15 +321,23 @@ export const publishClientOverviews = async (
       showContributionJourney: storedContributionJourney ?? contacts[client.id]?.showContributionJourney === true
     };
     const docRef = db.collection(CLIENT_OVERVIEW_COLLECTION).doc(client.id);
-    batch.set(docRef, buildClientOverview(
+    const overview = buildClientOverview(
       snapshot,
       client.id,
       displayName,
       monthlyHistoryByClient[client.id] ?? {},
       effectiveContact,
       client.id === GENERAL_REFERENCE_CLIENT_ID ? generalReferenceMonthly : undefined,
-      hasSpecialInvestments(client.id) ? buildClientSpecialInvestments(specialState, client.id) : []
-    ));
+      hasSpecialInvestments(client.id) ? buildClientSpecialInvestments(specialState, client.id) : [],
+      closedThrough
+    );
+    // Movimientos de un mes aun sin cerrar: no entran en el informe, el cliente los sigue viendo como provisionales.
+    const pendingCashMovements = overview.report
+      ? buildPendingCashMovements(movementsFromRows(snapshot.clientRowsById[client.id] ?? []), overview.report.movements)
+      : [];
+    batch.set(docRef, pendingCashMovements.length > 0
+      ? { ...overview, pendingCashMovements, pendingCashUpdatedAt: publishedAt }
+      : overview);
   });
   accessProfiles.docs.forEach((profileDoc) => {
     const data = profileDoc.data() as AccessProfile;

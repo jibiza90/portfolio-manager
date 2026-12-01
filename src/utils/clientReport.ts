@@ -1,4 +1,4 @@
-import { CLIENTS, DEMO_CLIENT_ID } from '../constants/clients';
+import { CLIENTS, DEMO_CLIENT_ID, isDemoClient } from '../constants/clients';
 import { PortfolioSnapshot, MonthlyHistoryEntry } from '../types';
 import { calculateAllMonthsTWR } from './twr';
 import { buildMonthlyStatsForMonths, buildMonthlyStatsForYear, normalizeMonthlyReturnPct } from './monthlyHistory';
@@ -109,16 +109,33 @@ const buildAvailableYears = (rows: PortfolioSnapshot['clientRowsById'][string], 
   return sorted.length > 0 ? sorted : [YEAR];
 };
 
+// Ultimo mes cerrado: el ultimo con rentabilidad o saldo puesto en algun cliente real.
+// Lo que venga despues (p. ej. una retirada del dia 1 del mes siguiente) aun no es un mes para el cliente:
+// lo ve como movimiento provisional, no como un mes al 0 %.
+export const getLastClosedMonth = (
+  monthlyHistoryByClient: Record<string, Record<string, MonthlyHistoryEntry>>
+): string | undefined =>
+  Object.entries(monthlyHistoryByClient)
+    .filter(([clientId]) => !isDemoClient(clientId))
+    .flatMap(([, months]) => Object.entries(months ?? {})
+      .filter(([, entry]) => typeof entry?.returnPct === 'number' || typeof entry?.finalBalance === 'number')
+      .map(([month]) => month))
+    .sort()
+    .pop();
+
 export function buildClientReportData(
   clientId: string,
   selectedYear: number | 'all',
   contacts: Record<string, ClientContactInfo>,
   snapshot: PortfolioSnapshot,
   monthlyHistoryByClient: Record<string, Record<string, MonthlyHistoryEntry>>,
-  fallbackName?: string
+  fallbackName?: string,
+  // Mes hasta el que se informa (incluido). Lo de despues queda fuera del informe.
+  closedThrough?: string
 ): ClientReportData | null {
   const client = CLIENTS.find((entry) => entry.id === clientId);
-  const rows = snapshot.clientRowsById[clientId] || [];
+  const rows = (snapshot.clientRowsById[clientId] || [])
+    .filter((row) => !closedThrough || row.iso.slice(0, 7) <= closedThrough);
   const monthlyHistory = monthlyHistoryByClient[clientId] ?? {};
   const availableYears = buildAvailableYears(rows, monthlyHistory);
   const periodRows = selectedYear === 'all'

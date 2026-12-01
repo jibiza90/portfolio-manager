@@ -1,5 +1,5 @@
 import type { MonthlyHistoryEntry, Movement, PortfolioSnapshot } from '../types';
-import { buildClientReportData } from './clientReport';
+import { buildClientReportData, getLastClosedMonth } from './clientReport';
 import { formatCurrency, formatPercentValue } from './format';
 import {
   buildMonthlyStatsForMonths,
@@ -85,13 +85,14 @@ export const buildPublicationCheck = ({
   const issues: PublicationIssue[] = [];
   const rows: PublicationRow[] = [];
   let checkedClients = 0;
+  const closedThrough = getLastClosedMonth(monthlyHistoryByClient);
 
   ids.forEach((clientId) => {
     const history = monthlyHistoryByClient[clientId] ?? {};
     const movements = movementsByClient[clientId] ?? {};
     const clientRows = snapshot.clientRowsById[clientId] ?? [];
     if (clientRows.length === 0 && Object.keys(movements).length === 0) return;
-    const report = buildClientReportData(clientId, 'all', {}, snapshot, monthlyHistoryByClient);
+    const report = buildClientReportData(clientId, 'all', {}, snapshot, monthlyHistoryByClient, undefined, closedThrough);
     if (!report) return;
     const stats = report.monthlyStats.filter((item) => item.hasData && (item.profit !== 0 || item.profitPct !== 0 || item.endBalance !== 0));
     if (stats.length === 0 && !Object.values(movements).some((item) => (item.increment ?? 0) > 0)) return;

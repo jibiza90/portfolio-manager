@@ -65,6 +65,41 @@ const hasCustomFlowReturnOverride = (
 
 const getPortfolioClients = () => CLIENTS.filter(({ id }) => !isDemoClient(id));
 
+// Desde abril 2026: una aportacion adicional (el cliente ya tenia dinero de antes) hecha despues del dia 1
+// y sin rentabilidad propia no gana nada ese mes (0 %), igual que lo retirado no gana nada.
+// Solo cambia el calculo: los datos guardados no se tocan. La primera aportacion de un cliente no cambia,
+// ni la aportacion de un dia 1.
+const ZERO_MID_MONTH_CONTRIBUTION_FROM = '2026-04';
+const withMidMonthContributionsAtZero = (
+  records: Record<string, Record<string, Movement>>,
+  monthlyHistoryByClient: Record<string, Record<string, MonthlyHistoryEntry>>
+) => Object.fromEntries(Object.entries(records).map(([clientId, days]) => {
+  const firstHistoryMonth = Object.entries(monthlyHistoryByClient[clientId] ?? {})
+    .filter(([, entry]) => typeof entry?.returnPct === 'number' || typeof entry?.finalBalance === 'number')
+    .map(([month]) => month)
+    .sort()[0];
+  let hadContribution = false;
+  const next: Record<string, Movement> = {};
+  Object.keys(days ?? {}).sort().forEach((iso) => {
+    const movement = days[iso];
+    const month = iso.slice(0, 7);
+    const isAdditional = hadContribution || (firstHistoryMonth !== undefined && firstHistoryMonth < month);
+    next[iso] =
+      movement &&
+      (movement.increment ?? 0) > 0 &&
+      normalizeReturnPct(movement.incrementReturnPct) === undefined &&
+      // Si el mismo dia tambien hay retirada, lo que entra y sale ese dia se compensa: se deja como estaba.
+      (movement.decrement ?? 0) <= 0 &&
+      isAdditional &&
+      iso.slice(8, 10) !== '01' &&
+      month >= ZERO_MID_MONTH_CONTRIBUTION_FROM
+        ? { ...movement, incrementReturnPct: 0 }
+        : movement;
+    if ((movement?.increment ?? 0) > 0) hadContribution = true;
+  });
+  return [clientId, next];
+}));
+
 type StandaloneContributionResult = {
   profit: number;
   returnPct: number;
@@ -163,9 +198,10 @@ const sumMovements = (records: Record<string, Record<string, Movement>>, iso: st
 
 export const buildSnapshot = (
   finalByDay: Record<string, number | undefined>,
-  movementsByClient: Record<string, Record<string, Movement>>,
+  savedMovementsByClient: Record<string, Record<string, Movement>>,
   monthlyHistoryByClient: Record<string, Record<string, MonthlyHistoryEntry>> = {}
 ): PortfolioSnapshot => {
+  const movementsByClient = withMidMonthContributionsAtZero(savedMovementsByClient, monthlyHistoryByClient);
   const historicalByClientAndDay: Record<string, Record<string, MonthlyHistoryEntry>> = {};
   const portfolioReturnByMonth: Record<string, number | undefined> = {};
   const historicalDays: string[] = [];
