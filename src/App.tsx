@@ -2261,7 +2261,7 @@ function ClientPanel({ clientId, focusDate, contacts, setAlertMessage, canPrevie
           </div>
         )}
         
-        <div className="table-scroll" style={{ overflowX: 'hidden' }}>
+        <div className="table-scroll client-day-table-scroll">
           <table style={{ tableLayout: 'auto' }} ref={tableRef}>
             <thead>
               <tr>
@@ -3649,6 +3649,15 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<string>(GENERAL_OPTION);
   const [menuOpen, setMenuOpen] = useState(false);
+  // En el movil, al cambiar de pantalla desde el menu se empieza arriba (si no, se quedaba a media pagina).
+  const firstViewRef = useRef(true);
+  useEffect(() => {
+    if (firstViewRef.current) {
+      firstViewRef.current = false;
+      return;
+    }
+    if (window.matchMedia('(hover: none), (max-width: 900px)').matches) window.scrollTo({ top: 0 });
+  }, [activeView]);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [portfolioSaveConflict, setPortfolioSaveConflict] = useState(false);
   const [contacts, setContacts] = useState<Record<string, ContactInfo>>(() => {
@@ -4679,7 +4688,19 @@ export default function App() {
         onMouseEnter={() => setMenuOpen(true)}
         onMouseLeave={() => setMenuOpen(false)}
       />
+      {/* En el movil no hay raton: el menu se abre con este boton. */}
+      <button
+        type="button"
+        className={clsx('side-rail-toggle', menuOpen && 'is-open')}
+        aria-expanded={menuOpen}
+        aria-controls="admin-side-menu"
+        onClick={() => setMenuOpen((open) => !open)}
+      >
+        {menuOpen ? '✕ Cerrar' : '☰ Menú'}
+      </button>
+      {menuOpen ? <div className="side-rail-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} /> : null}
       <div
+        id="admin-side-menu"
         className={clsx('side-rail', menuOpen && 'open')}
         onMouseEnter={() => setMenuOpen(true)}
         onMouseLeave={() => setMenuOpen(false)}

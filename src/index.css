@@ -10343,3 +10343,205 @@ select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* ===== Admin en el movil (iPhone) =====
+   En pantallas tactiles el menu lateral se abre con el boton "Menu" (no hay raton para el borde izquierdo).
+   En el movil nada puede ser mas ancho que la pantalla: las tablas se mueven de lado dentro de su caja. */
+.side-rail-toggle,
+.side-rail-backdrop {
+  display: none;
+}
+
+.client-day-table-scroll {
+  overflow-x: auto;
+}
+
+@media (hover: none), (max-width: 900px) {
+  .side-hover-zone {
+    display: none;
+  }
+
+  .side-rail-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index: 130001;
+    min-height: 48px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: #0f6d7a;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    box-shadow: 0 10px 26px rgba(15, 109, 122, 0.35);
+    cursor: pointer;
+  }
+
+  .side-rail-toggle.is-open {
+    background: #102b38;
+  }
+
+  .side-rail-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 129999;
+    background: rgba(16, 43, 56, 0.35);
+  }
+
+  .side-rail {
+    top: calc(10px + env(safe-area-inset-top));
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    width: min(260px, calc(100vw - 40px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-110%);
+    border-radius: 0 18px 18px 0;
+    background: linear-gradient(160deg, #0f6d7a, #0b5f8a);
+  }
+
+  .side-rail.open {
+    transform: translateX(0);
+  }
+
+  .side-link {
+    min-height: 46px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Ningun bloque puede ensanchar la pagina: lo ancho se mueve dentro de su propia caja. */
+  .app-shell > *,
+  .comisiones-container,
+  .informes-container,
+  .info-detail,
+  .seguimiento-grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-shell {
+    padding-bottom: 76px;
+  }
+
+  .comisiones-container,
+  .informes-container {
+    padding-inline: 0;
+  }
+
+  .comisiones-header,
+  .informes-header {
+    padding: 22px 18px;
+  }
+
+  .info-clients-container,
+  .seguimiento-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .info-clients-container {
+    min-height: 0;
+    gap: 16px;
+  }
+
+  .info-sidebar .info-list {
+    max-height: 42vh;
+    overflow-y: auto;
+  }
+
+  .info-detail {
+    padding: 18px;
+  }
+
+  .analytics-grid.two-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-card {
+    padding: 18px 14px;
+  }
+
+  /* Sin hueco encima de la cabecera fija de las tablas. */
+  .table-scroll {
+    padding-top: 0;
+  }
+
+  .table-scroll table {
+    min-width: max-content;
+  }
+
+  /* Formularios en una sola columna y sin anchos fijos. */
+  .info-form,
+  .info-form.two-cols,
+  .report-pro-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .info-form > *,
+  .info-form input,
+  .info-form select,
+  .info-form textarea,
+  .info-section,
+  .info-section > *,
+  .report-pro-controls > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .info-form > * {
+    grid-column: 1 / -1 !important;
+  }
+
+  .info-section {
+    padding: 16px 14px;
+  }
+
+  /* Selectores de Informes: uno debajo de otro, a lo ancho. */
+  .selector-row {
+    flex-wrap: wrap;
+  }
+
+  .selector-row > *,
+  .select-wrapper,
+  .select-wrapper.large {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .select-wrapper select,
+  .select-wrapper.large select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Informe del cliente: su nombre debajo del titulo y entero (antes salia cortado: "Xav..."). */
+  .report-pro-sheet .report-pro-header {
+    flex-wrap: wrap;
+  }
+
+  .report-pro-sheet .report-pro-header .report-pro-client-tag {
+    max-width: 100%;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    align-self: flex-start;
+    overflow-wrap: anywhere;
+  }
+
+  /* Listas en forma de tabla: se mueven de lado dentro de su caja. */
+  .data-table {
+    overflow-x: auto;
+  }
+
+  .data-table > .table-header,
+  .data-table > .table-row {
+    min-width: max-content;
+  }
+}
