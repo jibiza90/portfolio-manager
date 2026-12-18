@@ -1103,7 +1103,6 @@
 }
 :where(.cpd-shell) .cpd-shell-content { min-width: 0; }
 /* el selector de demo1 que ya existia ocupa tambien todo el ancho cuando hay un diseño */
-.cpd-host > .demo-report-mode-switcher { width: 100%; }
 :where(.cpd-shell) .cpd-shell-status { margin: 0; color: var(--cpd-ink-2); font-family: var(--cpd-font); font-size: 17px; }
 :where(.cpd-shell) .cpd-shell-status.is-error { color: #a33a2f; font-weight: 600; }
 

@@ -12,7 +12,6 @@ import { SpecialInvestmentsPanel } from './SpecialInvestmentsPanel';
 import type { ClientSpecialInvestment } from '../utils/specialInvestments';
 import { getViewportTooltipPosition, ViewportTooltipPlacement } from '../utils/viewportTooltip';
 import { ContributionJourneyModule } from './ContributionJourneyModule';
-import { PdfDesignStudio, PdfDesignId, PdfStudioMonth } from './PdfDesignStudio';
 import { PatrimonyTrendChart, type PatrimonyTrendPoint } from './PatrimonyTrendChart';
 import { applyPdfWatermark } from '../utils/pdfWatermark';
 import { getCapitalPendingToRecover } from '../utils/commissions';
@@ -371,8 +370,6 @@ export const ReportView: React.FC<ReportViewProps> = ({
   const [isPatrimonyExpanded, setIsPatrimonyExpanded] = useState(false);
   const [expandedStartMonth, setExpandedStartMonth] = useState('');
   const [expandedEndMonth, setExpandedEndMonth] = useState('');
-  const [demoViewMode, setDemoViewMode] = useState<'pages' | 'pdfs'>('pages');
-  const [demoPdfDesign, setDemoPdfDesign] = useState<PdfDesignId>('pdf3');
   const detailScrollAnimationRef = useRef<number | null>(null);
   const tooltipHideTimerRef = useRef<number | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -382,10 +379,6 @@ export const ReportView: React.FC<ReportViewProps> = ({
   const lastDownloadSignalRef = useRef(downloadSignal ?? 0);
   const lastInteractionAtRef = useRef(Date.now());
   const lastTrackedChartPointRef = useRef<{ key: string; at: number } | null>(null);
-  const generatedPdfDownloaderRef = useRef<(() => Promise<void>) | null>(null);
-  const registerGeneratedPdfDownloader = useCallback((download: (() => Promise<void>) | null) => {
-    generatedPdfDownloaderRef.current = download;
-  }, []);
   const syncImmersiveReportPeriod = useCallback((startMonth: string, endMonth: string, isAll: boolean) => {
     if (isAll) {
       setPeriodPreset('all');
@@ -558,8 +551,6 @@ export const ReportView: React.FC<ReportViewProps> = ({
   useEffect(() => {
     if (!report) return;
     setPeriodPreset('all');
-    setDemoViewMode('pages');
-    setDemoPdfDesign('pdf3');
   }, [report?.clientId]);
 
   useLayoutEffect(() => {
@@ -927,10 +918,6 @@ export const ReportView: React.FC<ReportViewProps> = ({
 
   const handleDownload = async () => {
     if (!report) return;
-    if (report.clientId === DEMO_CLIENT_ID && demoViewMode === 'pdfs' && demoPdfDesign !== 'pdf1' && generatedPdfDownloaderRef.current) {
-      await generatedPdfDownloaderRef.current();
-      return;
-    }
     await handleDownloadModernReport();
   };
 
@@ -1113,7 +1100,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
     : patrimonioWithData;
   const effectivePatrimonioData = patrimonioChartData.length > 0 ? patrimonioChartData : patrimonioWithData;
   // Grafico de patrimonio del informe estandar: todos los clientes y, en demo1, las paginas 1 y 20.
-  const usePatrimonyTrendPreview = isWideReportPage && demoViewMode === 'pages';
+  const usePatrimonyTrendPreview = isWideReportPage;
   const patrimonyTrendPoints: PatrimonyTrendPoint[] = usePatrimonyTrendPreview
     ? effectivePatrimonioData.map((point) => {
       const key = reportMonthToKey(point.month);
@@ -2505,20 +2492,6 @@ export const ReportView: React.FC<ReportViewProps> = ({
     )
     : null;
 
-  const isPdfStudio = report.clientId === DEMO_CLIENT_ID && demoViewMode === 'pdfs';
-  const isImmersiveDemoPage = isPdfStudio;
-  const pdfStudioMonths: PdfStudioMonth[] = effectiveMonthlyWithData.map((month) => ({
-    key: reportMonthToKey(month.month),
-    label: month.month,
-    closeLabel: getMonthEndLabel(month.month),
-    profit: month.profit ?? 0,
-    returnPct: getDisplayedMonthReturnPct(month),
-    endBalance: month.endBalance ?? 0
-  }));
-  const pdfStudioBreakdowns = tableContributionBreakdowns.filter((item) => {
-    const key = reportMonthToKey(item.month);
-    return (!rangeStart || key >= rangeStart) && (!rangeEnd || key <= rangeEnd);
-  });
 
   // Etiqueta de movimiento y total del año de cada fila de cierres (la usan la pantalla actual y los diseños de demo1).
   const getClosingRowExtras = (index: number) => {
@@ -2717,7 +2690,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
         ) : null;
 
   // demo1: diseño nuevo elegido en "Páginas del portal". Recibe exactamente lo que ya ha calculado esta pagina.
-  const isPortalDesignActive = report.clientId === DEMO_CLIENT_ID && portalDesign !== 'actual' && !isPdfStudio;
+  const isPortalDesignActive = report.clientId === DEMO_CLIENT_ID && portalDesign !== 'actual';
   const buildPortalDesignModel = (): PortalDesignModel => ({
     report,
     fmt: {
@@ -2922,7 +2895,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   });
 
   return (
-    <div className={isPortalDesignActive ? 'cpd-host' : `informes-container informes-pro-page fade-in report-pro-page-demo${isImmersiveDemoPage ? ' report-pro-page-premium' : ''}${isWideReportPage ? ' report-pro-page-wide' : ''}`}>
+    <div className={isPortalDesignActive ? 'cpd-host' : `informes-container informes-pro-page fade-in report-pro-page-demo${isWideReportPage ? ' report-pro-page-wide' : ''}`}>
       {viewportTooltip ? (
         <ViewportTooltip
           tooltip={viewportTooltip}
@@ -2930,48 +2903,13 @@ export const ReportView: React.FC<ReportViewProps> = ({
           onMouseLeave={() => hideViewportTooltip(viewportTooltip.anchor)}
         />
       ) : null}
-      {report.clientId === DEMO_CLIENT_ID ? (
-        <nav className="demo-report-mode-switcher" aria-label={t('Seleccionar área de diseño')}>
-          <div>
-            <span>{t('Espacio de pruebas')}</span>
-            <strong>{demoViewMode === 'pages' ? t('Experiencias web') : t('Documentos PDF')}</strong>
-          </div>
-          <div role="tablist" aria-label={t('Cambiar entre páginas y PDF')}>
-            <button type="button" role="tab" aria-selected={demoViewMode === 'pages'} className={demoViewMode === 'pages' ? 'is-active' : ''} onClick={() => setDemoViewMode('pages')}><span>01</span>{t('Páginas del portal')}</button>
-            <button type="button" role="tab" aria-selected={demoViewMode === 'pdfs'} className={demoViewMode === 'pdfs' ? 'is-active' : ''} onClick={() => setDemoViewMode('pdfs')}><span>02</span>{t('Diseños PDF')}</button>
-          </div>
-        </nav>
-      ) : null}
-      {report.clientId === DEMO_CLIENT_ID && lang === 'es' && demoViewMode === 'pages' ? (
+      {report.clientId === DEMO_CLIENT_ID && lang === 'es' ? (
         <React.Suspense fallback={null}>
           <PortalDesignPicker value={portalDesign} />
         </React.Suspense>
       ) : null}
-      {isImmersiveDemoPage ? null : expandedPatrimonyOverlay}
-      {isPdfStudio ? (
-        <PdfDesignStudio
-          report={report}
-          months={pdfStudioMonths}
-          movements={periodMovements}
-          breakdowns={pdfStudioBreakdowns}
-          summary={{
-            periodLabel: selectedPeriodLabel,
-            startBalance: periodStartBalance,
-            endBalance: periodEndBalance,
-            profit: periodProfit,
-            returnPct: periodReturnPct,
-            increments: periodIncrements,
-            decrements: periodDecrements
-          }}
-          selectedDesign={demoPdfDesign}
-          onDesignChange={setDemoPdfDesign}
-          loadCurrentPdf={buildModernReportPdf}
-          onGeneratedPdfDownloaderReady={registerGeneratedPdfDownloader}
-          onDownloaded={onDownloaded}
-          periodStart={rangeStart}
-          periodEnd={rangeEnd}
-        />
-      ) : isPortalDesignActive ? (
+      {expandedPatrimonyOverlay}
+      {isPortalDesignActive ? (
         <>
           <React.Suspense fallback={<div className="cpd-loading" role="status" aria-label={t('Cargando informe...')} />}>
             <DemoPortalDesign design={portalDesign} model={buildPortalDesignModel()} rootRef={reportRef} onMounted={() => setPortalDesignMount((value) => value + 1)} />
