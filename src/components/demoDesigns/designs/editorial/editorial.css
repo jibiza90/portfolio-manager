@@ -43,7 +43,7 @@ html[data-cpd='editorial'],
   --cpd-focus: #c2410c;
 }
 
-.cpd-editorial .cpd-page { max-width: 1200px; counter-reset: cpd-section; }
+.cpd-editorial .cpd-page { counter-reset: cpd-section; }
 
 /* cabecera: la cabecera de la revista, con filete grueso encima */
 .cpd-editorial .cpd-masthead {

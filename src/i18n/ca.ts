@@ -329,6 +329,8 @@ export const CA: Record<string, string> = {
   'y': 'i',
   'retiradas': 'retirades',
   'Desliza para ver todos los meses.': 'Llisca per veure tots els mesos.',
+  'Debajo de algunos meses: rentabilidad del mes y, si las hubo,': 'Sota alguns mesos: rendibilitat del mes i, si n\'hi va haver,',
+  'Pulsa cualquier mes para ver su detalle.': 'Prem qualsevol mes per veure\'n el detall.',
 
   // --- Pagina del informe ---
   'Cargando informe...': 'Carregant l\'informe...',

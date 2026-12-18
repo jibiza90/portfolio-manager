@@ -756,7 +756,7 @@ export const PatrimonySection: React.FC<Props> = ({ model }) => {
       />
       <div className="cpd-patrimony-chart">
         {patrimony.points.length > 0 ? (
-          <PatrimonyTrendChart points={patrimony.points} blueContributions onHoverMonth={patrimony.onHover} />
+          <PatrimonyTrendChart points={patrimony.points} blueContributions fitAll onHoverMonth={patrimony.onHover} />
         ) : patrimony.legacyChart()}
       </div>
     </section>

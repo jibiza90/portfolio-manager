@@ -6,6 +6,7 @@ import { blockFirebase, FIXED_NOW } from './fixtures/portal-test-utils';
 // - Los numeros son identicos en el diseño actual y en los 5 diseños.
 // - Todo lo que tiene la pantalla actual esta en cada diseño (secciones, botones, ayudas, detalle del mes).
 // - Nada se sale de la pantalla con letra A++ en movil, tablet y ordenador.
+// - Cada diseño usa toda la pagina: sin columna estrecha y sin zonas con scroll propio.
 
 const DESIGNS = ['mejorado', 'ginebra', 'editorial', 'club', 'libre'] as const;
 type Design = (typeof DESIGNS)[number] | 'actual';
@@ -166,7 +167,7 @@ test.describe('demo1 portal designs', () => {
       test.setTimeout(120_000);
       await prepare(page);
       const sizes = testInfo.project.name === 'ipad-mini'
-        ? [null, { width: 1440, height: 1000 }, { width: 1024, height: 768 }]
+        ? [null, { width: 1440, height: 1000 }, { width: 1024, height: 768 }, { width: 1920, height: 1080 }]
         : [null];
       for (const size of sizes) {
         if (size) await page.setViewportSize(size);
@@ -178,16 +179,27 @@ test.describe('demo1 portal designs', () => {
           document.querySelectorAll('.cpd-shell *').forEach((node) => {
             const box = node.getBoundingClientRect();
             if (box.width <= 0 || box.height <= 0) return;
-            if (node.closest('.pm-trend-scroll, .table-scroll, thead, .cpd-sr')) return;
+            if (node.closest('thead')) return;
             if (box.right > width + 1 || box.left < -1) {
               outside.push(`${node.tagName.toLowerCase()}.${Array.from(node.classList).join('.')} ${Math.round(box.left)}-${Math.round(box.right)}`);
             }
           });
-          return { scrollWidth: doc.scrollWidth, width, outside: outside.slice(0, 5) };
+          // Zonas que se desplazan por dentro (la pagina solo tiene el scroll del navegador).
+          const scrollers: string[] = [];
+          document.querySelectorAll('.cpd-shell *').forEach((node) => {
+            const style = window.getComputedStyle(node);
+            const sideways = /(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1;
+            const upDown = /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+            if (sideways || upDown) scrollers.push(`${node.tagName.toLowerCase()}.${Array.from(node.classList).join('.')}`);
+          });
+          const page = document.querySelector('.cpd-page')?.getBoundingClientRect();
+          return { scrollWidth: doc.scrollWidth, width, outside: outside.slice(0, 5), scrollers, pageWidth: page ? page.width : 0 };
         });
         const where = size ? `${size.width}x${size.height}` : testInfo.project.name;
         expect(result.scrollWidth, `page is wider than the screen on ${where}`).toBeLessThanOrEqual(result.width + 1);
         expect(result.outside, `elements off screen on ${where}`).toEqual([]);
+        expect(result.scrollers, `boxes with their own scroll on ${where}`).toEqual([]);
+        expect(result.pageWidth, `the design does not use the whole page on ${where}`).toBeGreaterThan(result.width - 130);
       }
     });
   }

@@ -38,7 +38,6 @@ html[data-cpd='mejorado'],
   --cpd-focus: #d4911f;
 }
 
-.cpd-mejorado .cpd-page { max-width: 1160px; }
 
 /* cabecera: la banda oscura de siempre, mas sobria */
 .cpd-mejorado .cpd-masthead {
