@@ -20,8 +20,6 @@ interface PatrimonyTrendChartProps {
   onHoverMonth?: (label: string) => void;
   // demo1: aportaciones en azul para no confundirlas con la rentabilidad (verde).
   blueContributions?: boolean;
-  // Diseños nuevos de demo1: todos los meses caben en el ancho de la pagina, sin deslizar.
-  fitAll?: boolean;
 }
 
 const HEIGHT = 440;
@@ -29,9 +27,6 @@ const PAD = { top: 46, right: 28, bottom: 86, left: 74 };
 const PAD_COMPACT = { top: 46, right: 14, bottom: 86, left: 52 };
 const MIN_MONTH_WIDTH = 72;
 const MAX_VISIBLE_MONTHS = 13;
-// Con fitAll: ancho que ocupa el texto de un mes ("Sept 2026", "+1,42 %", "▲ 250k €") y hueco minimo entre dos.
-const LABEL_WIDTH = 78;
-const LABEL_GAP = 8;
 
 // Separador de miles siempre (es-ES no lo pone en numeros de 4 cifras).
 const groupThousands = (value: number) => {
@@ -108,7 +103,7 @@ const monotonePath = (pts: Array<{ x: number; y: number }>) => {
   return d;
 };
 
-export const PatrimonyTrendChart: React.FC<PatrimonyTrendChartProps> = ({ points, onHoverMonth, blueContributions = false, fitAll = false }) => {
+export const PatrimonyTrendChart: React.FC<PatrimonyTrendChartProps> = ({ points, onHoverMonth, blueContributions = false }) => {
   const { t, lang } = useLang();
   // Meses del grafico: en castellano tal cual ("Mar 2026"), en catalan "Març 2026".
   const ml = (label: string) => formatChartMonth(label, lang);
@@ -121,52 +116,21 @@ export const PatrimonyTrendChart: React.FC<PatrimonyTrendChartProps> = ({ points
     // Se mide el marco (no el contenido desplazable) para que el ancho no crezca con el grafico.
     const element = frameRef.current;
     if (!element) return undefined;
-    const update = () => setWrapWidth(fitAll ? Math.max(200, element.clientWidth) : Math.max(320, element.clientWidth));
+    const update = () => setWrapWidth(Math.max(320, element.clientWidth));
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [fitAll]);
+  }, []);
 
   // En el movil los margenes son mas estrechos para que quepan mas meses.
   const pad = wrapWidth < 520 ? PAD_COMPACT : PAD;
   const minMonthWidth = wrapWidth < 520 ? 64 : MIN_MONTH_WIDTH;
   // Como maximo se ven MAX_VISIBLE_MONTHS a la vez (y nunca meses de menos de MIN_MONTH_WIDTH);
   // con mas meses el grafico se desliza lateralmente.
-  const visibleMonths = fitAll ? Math.max(1, points.length) : Math.max(1, Math.min(points.length, MAX_VISIBLE_MONTHS));
-  const monthWidth = fitAll
-    ? (wrapWidth - pad.left - pad.right) / visibleMonths
-    : Math.max(minMonthWidth, (wrapWidth - pad.left - pad.right) / visibleMonths);
-  const width = fitAll ? wrapWidth : Math.max(wrapWidth, pad.left + pad.right + points.length * monthWidth);
-  // Con fitAll, los textos de los meses de los extremos se alinean hacia dentro para no salirse del grafico.
-  const textPlace = (x: number): { x: number; anchor: 'middle' | 'start' | 'end' } => {
-    if (!fitAll) return { x, anchor: 'middle' };
-    const half = LABEL_WIDTH / 2;
-    if (x + half > width - 2) return { x: width - 2, anchor: 'end' };
-    if (x - half < pad.left) return { x: pad.left, anchor: 'start' };
-    return { x, anchor: 'middle' };
-  };
-  // Meses con su texto debajo: todos; con fitAll, solo los que caben sin tocar al de al lado (siempre el ultimo).
-  const labeledIndexes = useMemo(() => {
-    const labeled = new Set<number>();
-    let nextLeft = Number.POSITIVE_INFINITY;
-    for (let index = points.length - 1; index >= 0; index -= 1) {
-      if (!fitAll) {
-        labeled.add(index);
-        continue;
-      }
-      const place = textPlace(pad.left + (index + 0.5) * monthWidth);
-      const left = place.anchor === 'end' ? place.x - LABEL_WIDTH : place.anchor === 'start' ? place.x : place.x - LABEL_WIDTH / 2;
-      if (left + LABEL_WIDTH + LABEL_GAP <= nextLeft) {
-        labeled.add(index);
-        nextLeft = left;
-      }
-    }
-    return labeled;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitAll, points.length, monthWidth, width, pad]);
-  const isLabeled = (index: number) => labeledIndexes.has(index);
-  const someMonthsOnly = labeledIndexes.size < points.length;
+  const visibleMonths = Math.max(1, Math.min(points.length, MAX_VISIBLE_MONTHS));
+  const monthWidth = Math.max(minMonthWidth, (wrapWidth - pad.left - pad.right) / visibleMonths);
+  const width = Math.max(wrapWidth, pad.left + pad.right + points.length * monthWidth);
 
   // Siempre empieza mostrando el ultimo mes; se desliza a la izquierda para ver los anteriores.
   useEffect(() => {
@@ -191,7 +155,6 @@ export const PatrimonyTrendChart: React.FC<PatrimonyTrendChartProps> = ({ points
     let previous: { left: number; right: number; top: number; bottom: number } | null = null;
     const labels = coords.map((point, index) => {
       const text = useCompactLabels ? formatCompactEuro(point.balance) : formatEuro(point.balance);
-      if (!isLabeled(index)) return { text, centerX: point.x, top: 0, boxWidth: 0, below: false, hidden: true };
       const boxWidth = text.length * 6.6 + 16;
       const isLast = index === coords.length - 1;
       const centerX = Math.min(Math.max(point.x, pad.left + boxWidth / 2), width - pad.right - boxWidth / 2);
@@ -204,11 +167,10 @@ export const PatrimonyTrendChart: React.FC<PatrimonyTrendChartProps> = ({ points
         box = { ...box, top, bottom: top + 22 };
       }
       previous = box;
-      return { text, centerX, top, boxWidth, below: top > point.y, hidden: false };
+      return { text, centerX, top, boxWidth, below: top > point.y };
     });
     return { axis, y, coords, labels };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthWidth, pad, plotBottom, points, useCompactLabels, width, labeledIndexes]);
+  }, [monthWidth, pad, plotBottom, points, useCompactLabels, width]);
 
   if (!model) return null;
 
@@ -303,41 +265,38 @@ export const PatrimonyTrendChart: React.FC<PatrimonyTrendChartProps> = ({ points
               const label = labels[index];
               const isLast = index === coords.length - 1;
               const isActive = index === activeIndex;
-              const place = textPlace(point.x);
               return (
                 <g key={point.key} style={{ '--i': index } as React.CSSProperties}>
                   {isLast ? <circle className="pm-trend-halo" cx={point.x} cy={point.y} r={12} /> : null}
                   <circle className={`pm-trend-dot${isLast || isActive ? ' is-strong' : ''}`} cx={point.x} cy={point.y} r={isLast || isActive ? 5.5 : 4} />
-                  {label.hidden ? null : (
-                    <g className={`pm-trend-label${isLast ? ' is-last' : ''}${label.below ? ' is-below' : ''}`}>
-                      <rect x={label.centerX - label.boxWidth / 2} y={label.top} width={label.boxWidth} height={22} rx={11} />
-                      <text x={label.centerX} y={label.top + 15} textAnchor="middle">{label.text}</text>
-                    </g>
-                  )}
-                  {isLabeled(index) ? <text className="pm-trend-month" x={place.x} y={plotBottom + 24} textAnchor={place.anchor}>{ml(point.label)}</text> : null}
-                  {isLabeled(index) && point.returnPct !== undefined ? (
+                  <g className={`pm-trend-label${isLast ? ' is-last' : ''}${label.below ? ' is-below' : ''}`}>
+                    <rect x={label.centerX - label.boxWidth / 2} y={label.top} width={label.boxWidth} height={22} rx={11} />
+                    <text x={label.centerX} y={label.top + 15} textAnchor="middle">{label.text}</text>
+                  </g>
+                  <text className="pm-trend-month" x={point.x} y={plotBottom + 24} textAnchor="middle">{ml(point.label)}</text>
+                  {point.returnPct !== undefined ? (
                     <text
                       className={`pm-trend-return ${point.returnPct >= 0 ? 'is-positive' : 'is-negative'}`}
-                      x={place.x}
+                      x={point.x}
                       y={plotBottom + 42}
-                      textAnchor={place.anchor}
+                      textAnchor="middle"
                     >
                       {formatSignedPct(point.returnPct)}
                     </text>
                   ) : null}
-                  {isLabeled(index) && (point.inflow > 0 || point.outflow > 0) ? (
+                  {point.inflow > 0 || point.outflow > 0 ? (
                     <g className="pm-trend-flows">
                       {point.inflow > 0 ? (
-                        <text className="pm-trend-flow is-in" x={place.x} y={plotBottom + 60} textAnchor={place.anchor}>
+                        <text className="pm-trend-flow is-in" x={point.x} y={plotBottom + 60} textAnchor="middle">
                           ▲ {formatCompactEuro(point.inflow)}
                         </text>
                       ) : null}
                       {point.outflow > 0 ? (
                         <text
                           className="pm-trend-flow is-out"
-                          x={place.x}
+                          x={point.x}
                           y={plotBottom + (point.inflow > 0 ? 72 : 60)}
-                          textAnchor={place.anchor}
+                          textAnchor="middle"
                         >
                           ▼ {formatCompactEuro(point.outflow)}
                         </text>
@@ -396,9 +355,8 @@ export const PatrimonyTrendChart: React.FC<PatrimonyTrendChartProps> = ({ points
       </svg>
       </div>
       <p className="pm-trend-footnote">
-        {someMonthsOnly ? t('Debajo de algunos meses: rentabilidad del mes y, si las hubo,') : t('Debajo de cada mes: rentabilidad del mes y, si las hubo,')} <span className="pm-trend-in-mark">▲ {t('aportaciones')}</span> {t('y')} <span className="pm-trend-out-mark">▼ {t('retiradas')}</span>.
+        {t('Debajo de cada mes: rentabilidad del mes y, si las hubo,')} <span className="pm-trend-in-mark">▲ {t('aportaciones')}</span> {t('y')} <span className="pm-trend-out-mark">▼ {t('retiradas')}</span>.
         {isScrollable ? ` ${t('Desliza para ver todos los meses.')}` : ''}
-        {someMonthsOnly ? ` ${t('Pulsa cualquier mes para ver su detalle.')}` : ''}
       </p>
     </div>
   );
