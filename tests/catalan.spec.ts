@@ -161,9 +161,8 @@ const measure = (page: Page) => page.evaluate(() => {
     '.report-pro-kpi span', '.report-pro-bar-label', '.pm-trend-month', '.pm-trend-stat span', '.pm-trend-stat small',
     '.report-pro-closing-movement', '.report-pro-waterfall span', '.report-pro-waterfall strong'
   ].join(', ');
-  // El selector de diseños de demo1 solo sale en castellano (en catalan demo1 ve la pagina de siempre): no se compara.
   const boxes = [...root.querySelectorAll<HTMLElement>(selector)]
-    .filter((element) => element.offsetParent !== null && !element.closest('.cpd-picker'))
+    .filter((element) => element.offsetParent !== null)
     .map((element) => ({
       text: (element.innerText || element.getAttribute('aria-label') || '').trim().slice(0, 60),
       height: Math.round(element.getBoundingClientRect().height),
