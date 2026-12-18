@@ -1,0 +1,174 @@
+/*
+  Diseño 4 · Club inglés (solo demo1).
+  Crema, verde ingles oscuro y detalles dorados: cabecera como un libro encuadernado en piel,
+  hojas de papel grueso con doble filete y tablas como un libro de cuentas. Claro y facil de leer.
+  Fraunces para titulos y cifras grandes; Libre Franklin para el texto.
+*/
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,500&family=Libre+Franklin:wght@400;500;600;700&display=swap');
+
+html[data-cpd='club'],
+.cpd-club {
+  --cpd-bg: #f3ecdf;
+  --cpd-paper: #fbf7ef;
+  --cpd-paper-2: #f1e9d9;
+  --cpd-ink: #1c2a22;
+  --cpd-ink-2: #3c4a40;
+  --cpd-muted: #5e6658;
+  --cpd-line: rgba(31, 59, 45, 0.14);
+  --cpd-line-strong: rgba(31, 59, 45, 0.34);
+  --cpd-green: #1f3b2d;
+  --cpd-gold: #a7843e;
+  --cpd-accent: #1f3b2d;
+  --cpd-accent-ink: #1f3b2d;
+  --cpd-accent-soft: rgba(31, 59, 45, 0.07);
+  --cpd-on-accent: #fbf7ef;
+  --cpd-up: #2c6440;
+  --cpd-down: #8c3b2e;
+  --cpd-up-fill: #557d5f;
+  --cpd-down-fill: #c39a8a;
+  --cpd-in: #2c4a6e;
+  --cpd-out: #8c5a2e;
+  --cpd-font: 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif;
+  --cpd-display: 'Fraunces', Georgia, serif;
+  --cpd-num-font: 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif;
+  --cpd-display-weight: 500;
+  --cpd-title-size: 32px;
+  --cpd-hero-size: clamp(42px, 10cqi, 82px);
+  --cpd-radius: 6px;
+  --cpd-radius-sm: 4px;
+  --cpd-pill-radius: 4px;
+  --cpd-panel-bg: var(--cpd-paper);
+  --cpd-panel-border: 1px solid rgba(31, 59, 45, 0.22);
+  --cpd-panel-radius: 6px;
+  --cpd-panel-shadow: inset 0 0 0 5px var(--cpd-paper), inset 0 0 0 6px rgba(167, 132, 62, 0.45), 0 1px 0 rgba(31, 59, 45, 0.06);
+  --cpd-panel-pad: clamp(24px, 3.4cqi, 42px);
+  --cpd-focus: #a7843e;
+}
+
+.cpd-club { font-size: 17px; }
+
+/* cabecera: piel verde con el monograma grabado en oro */
+.cpd-club .cpd-masthead {
+  padding: clamp(24px, 3.6cqi, 40px) clamp(22px, 4cqi, 48px);
+  border: 0;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 18% 30%, rgba(255, 255, 255, 0.05) 0, transparent 46%),
+    repeating-radial-gradient(circle at 70% 40%, rgba(255, 255, 255, 0.018) 0 2px, rgba(0, 0, 0, 0.02) 2px 4px),
+    linear-gradient(135deg, #22412f 0%, #1f3b2d 55%, #19301f 100%);
+  box-shadow: inset 0 0 0 6px #1f3b2d, inset 0 0 0 7px rgba(214, 184, 120, 0.55);
+  color: #f6efdd;
+}
+.cpd-club .cpd-monogram {
+  width: 70px;
+  height: 70px;
+  border-color: #d6b878;
+  box-shadow: inset 0 0 0 3px #1f3b2d, inset 0 0 0 4px rgba(214, 184, 120, 0.7);
+  color: #e3c98f;
+  font-size: 26px;
+  font-style: italic;
+  font-weight: 500;
+}
+.cpd-club .cpd-kicker { color: #d6c296; font-family: var(--cpd-display); font-size: 17px; font-style: italic; }
+.cpd-club .cpd-title { color: #fbf7ef; font-size: clamp(30px, 4.4cqi, 48px); font-weight: 500; }
+.cpd-club .cpd-date { color: rgba(246, 239, 221, 0.82); }
+.cpd-club .cpd-date time { color: #fbf7ef; }
+.cpd-club .cpd-code { border-color: rgba(214, 184, 120, 0.7); color: #e3c98f; letter-spacing: 0.06em; }
+
+.cpd-club .cpd-switch { border-color: var(--cpd-line-strong); background: var(--cpd-paper); }
+
+/* saldo: hoja de papel grueso */
+.cpd-club .cpd-hero {
+  padding: clamp(24px, 3.6cqi, 42px);
+  border: var(--cpd-panel-border);
+  border-radius: var(--cpd-panel-radius);
+  background: var(--cpd-paper);
+  box-shadow: var(--cpd-panel-shadow);
+}
+.cpd-club .cpd-hero-label { color: var(--cpd-ink-2); font-family: var(--cpd-display); font-size: 21px; font-style: italic; }
+.cpd-club .cpd-hero-amount { font-weight: 500; letter-spacing: -0.015em; font-variant-numeric: lining-nums tabular-nums; }
+.cpd-club .cpd-asterisk { border-color: var(--cpd-gold); background: transparent; color: var(--cpd-green); }
+.cpd-club .cpd-hero-month { border-left: 3px double var(--cpd-gold); }
+.cpd-club .cpd-hero-month .cpd-figure-value { font-family: var(--cpd-display); font-size: 30px; font-weight: 500; }
+
+.cpd-club .cpd-section-head { padding-bottom: 16px; border-bottom: 3px double rgba(167, 132, 62, 0.65); }
+.cpd-club .cpd-section-title { color: var(--cpd-green); font-weight: 500; }
+.cpd-club .cpd-eyebrow { color: #7a5f28; font-family: var(--cpd-display); font-size: 17px; font-style: italic; font-weight: 400; }
+.cpd-club .cpd-section-text { color: var(--cpd-ink-2); }
+
+.cpd-club .cpd-figure-label { color: var(--cpd-ink-2); }
+.cpd-club .cpd-figure-value { font-family: var(--cpd-display); font-weight: 500; }
+
+.cpd-club .cpd-kpis > .cpd-figure { padding: 26px 24px; }
+.cpd-club .cpd-kpis > .cpd-figure + .cpd-figure { border-left: 1px solid rgba(167, 132, 62, 0.4); }
+
+.cpd-club .cpd-pending { border-left: 0 !important; }
+.cpd-club .cpd-pending-title { color: var(--cpd-green); font-family: var(--cpd-display); font-size: 24px; font-weight: 500; }
+.cpd-club .cpd-pending-balance { font-family: var(--cpd-display); font-weight: 500; }
+
+.cpd-club .cpd-note { background: var(--cpd-paper-2); }
+.cpd-club .cpd-note-title { color: var(--cpd-green); font-family: var(--cpd-display); font-size: 26px; font-weight: 500; }
+.cpd-club .cpd-note-example { border-color: var(--cpd-gold); background: var(--cpd-paper); color: var(--cpd-green); font-family: var(--cpd-display); font-style: italic; }
+
+.cpd-club .cpd-capital-grid > .cpd-figure.is-total .cpd-figure-value { color: var(--cpd-green); }
+
+/* libro de cuentas */
+.cpd-club .cpd-table th { border-bottom: 2px solid var(--cpd-green); color: var(--cpd-green); font-family: var(--cpd-display); font-size: 16.5px; font-style: italic; font-weight: 500; }
+.cpd-club .cpd-table td { border-bottom: 1px solid rgba(31, 59, 45, 0.12); }
+.cpd-club .cpd-table tbody tr:nth-child(even):not(.cpd-detail-row):not(.cpd-row-total) > td { background: rgba(241, 233, 217, 0.55); }
+.cpd-club .cpd-row-total td { border-top: 1px solid var(--cpd-green); border-bottom: 3px double var(--cpd-green); background: var(--cpd-paper-2); }
+.cpd-club .cpd-tag { border-color: rgba(167, 132, 62, 0.7); color: #6b5222; }
+.cpd-club .cpd-toggle { border-color: var(--cpd-gold); background: var(--cpd-paper); color: var(--cpd-green); }
+.cpd-club .cpd-toggle[aria-expanded='true'] { border-color: var(--cpd-green); background: var(--cpd-green); color: #f6efdd; }
+.cpd-club .cpd-closing-row.is-open td { background: rgba(167, 132, 62, 0.12) !important; }
+.cpd-club .cpd-detail-row > td { background: #efe6d3; }
+.cpd-club .cpd-detail-title strong { color: var(--cpd-green); font-family: var(--cpd-display); font-size: 21px; font-weight: 500; }
+.cpd-club .cpd-hint-icon { border-color: var(--cpd-gold); color: var(--cpd-green); }
+
+.cpd-club .cpd-pills button { border-color: var(--cpd-line-strong); background: var(--cpd-paper); }
+.cpd-club .cpd-pills button[aria-pressed='true'] { border-color: var(--cpd-green); background: var(--cpd-green); color: #f6efdd; box-shadow: inset 0 0 0 2px #1f3b2d, inset 0 0 0 3px rgba(214, 184, 120, 0.7); }
+.cpd-club .cpd-button { border-color: var(--cpd-green); color: var(--cpd-green); }
+.cpd-club .cpd-detail-button { border-color: var(--cpd-gold); color: var(--cpd-green); }
+
+.cpd-club .cpd-bar-fill { border-radius: 3px 3px 1px 1px; }
+
+.cpd-club .cpd-patrimony .pm-trend-summary,
+.cpd-club .cpd-patrimony .pm-trend-scroll { border-color: rgba(167, 132, 62, 0.4); background: #fdfaf3; }
+.cpd-club .cpd-patrimony .pm-trend-summary strong { font-family: var(--cpd-display); font-weight: 500; }
+.cpd-club .cpd-patrimony .pm-trend-line { stroke: var(--cpd-green); }
+.cpd-club .cpd-patrimony .pm-trend-area { fill: rgba(31, 59, 45, 0.08); }
+.cpd-club .cpd-patrimony .pm-trend-dot.is-strong { fill: var(--cpd-gold); stroke: #fbf7ef; }
+.cpd-club .cpd-patrimony .pm-trend-label.is-last rect { fill: var(--cpd-green); }
+
+.cpd-club .cpd-waterfall-step.is-total .cpd-waterfall-bar i { background: var(--cpd-green); }
+.cpd-club .cpd-waterfall-value { font-family: var(--cpd-display); font-weight: 500; }
+.cpd-club .cpd-formula { border-top: 3px double rgba(167, 132, 62, 0.65); font-family: var(--cpd-display); }
+.cpd-club .cpd-formula strong { color: var(--cpd-green); }
+
+.cpd-club .cpd-explain-card { box-shadow: var(--cpd-panel-shadow); }
+.cpd-club .cpd-explain-number { color: var(--cpd-green); font-weight: 500; }
+.cpd-club .cpd-explain-card h3 { font-family: var(--cpd-display); font-size: 22px; font-weight: 500; }
+
+.cpd-club .cpd-journey,
+.cpd-club .cpd-special { padding: clamp(18px, 2.6cqi, 30px); border: var(--cpd-panel-border); border-radius: var(--cpd-panel-radius); background: var(--cpd-paper); box-shadow: var(--cpd-panel-shadow); }
+
+/* marco */
+.cpd-shell.cpd-club { background: var(--cpd-bg); }
+.cpd-club .cpd-shell-bar { border-bottom: 3px double rgba(167, 132, 62, 0.7); background: var(--cpd-paper); }
+.cpd-club .cpd-shell-title h1 { color: var(--cpd-green); }
+.cpd-club .cpd-shell-action { border-color: var(--cpd-line-strong); background: var(--cpd-paper); }
+.cpd-club .cpd-shell-action.is-logout { border-color: var(--cpd-green); background: var(--cpd-green); color: #f6efdd; }
+.cpd-club .cpd-shell-letter .tsc-bar { border-color: rgba(31, 59, 45, 0.22); background: var(--cpd-paper); box-shadow: var(--cpd-panel-shadow); }
+.cpd-club .cpd-messages { box-shadow: var(--cpd-panel-shadow); }
+
+@container cpd (max-width: 720px) {
+  .cpd-club .cpd-kpis > .cpd-figure { padding: 18px 14px; }
+  .cpd-club .cpd-kpis > .cpd-figure:nth-child(even) { border-left: 1px solid rgba(167, 132, 62, 0.4) !important; }
+  .cpd-club .cpd-hero-month { border-left: 0; border-top: 3px double var(--cpd-gold); }
+  .cpd-club .cpd-hero-month .cpd-figure-value { font-size: 25px; }
+  .cpd-club .cpd-monogram { width: 56px; height: 56px; font-size: 21px; }
+}
+
+@container cpd (max-width: 440px) {
+  .cpd-club .cpd-kpis > .cpd-figure:nth-child(even) { border-left: 0 !important; }
+}

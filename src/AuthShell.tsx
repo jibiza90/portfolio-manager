@@ -37,6 +37,7 @@ import { initializePortfolioStore, usePortfolioStore, waitForPendingPortfolioSav
 import type { ReportData } from './services/reportLinks';
 import type { ClientReportPayload } from './utils/clientReport';
 import { esNumberFormat } from './utils/format';
+import { usePortalDesign } from './components/demoDesigns/portalDesigns';
 
 const normalizeEmail = (value: string) => value.trim().toLowerCase();
 const PRIMARY_ADMIN_EMAIL = 'jibiza90@gmail.com';
@@ -49,6 +50,8 @@ const AdminApp = React.lazy(() => import('./App'));
 const AnnualReturnsPanel = React.lazy(() => import('./components/AnnualReturns').then((module) => ({ default: module.AnnualReturnsPanel })));
 // Visita guiada de novedades: de momento solo para demo1.
 const NewsTour = React.lazy(() => import('./components/NewsTour').then((module) => ({ default: module.NewsTour })));
+// Diseños nuevos del area de cliente: solo demo1 (se cargan solo si demo1 elige uno).
+const DemoPortalShell = React.lazy(() => import('./components/demoDesigns/DemoPortalShell'));
 
 type Role = 'admin' | 'client';
 
@@ -1356,6 +1359,8 @@ const ClientPortal = ({
   const t = useCallback<T>((text, vars) => translate(lang, text, vars), [lang]);
   // Tamaño de letra elegido por el cliente (Normal, Grande, Muy grande).
   const textSize = useTextSize();
+  // demo1 en castellano: diseño del area de cliente elegido en este navegador. Para cualquier otro cliente y en catalan siempre es 'actual'.
+  const demoDesign = usePortalDesign(clientId === DEMO_CLIENT_ID && lang === 'es');
   const [fiscalCommissions, setFiscalCommissions] = useState<import('./utils/commissions').PaidCommissions | null>(null);
   const [supportText, setSupportText] = useState('');
   const [supportBusy, setSupportBusy] = useState(false);
@@ -2389,6 +2394,129 @@ const ClientPortal = ({
       setPdfBusy(false);
     }
   };
+
+  // demo1 con un diseño nuevo elegido en "Páginas del portal": mismos botones, ventanas y contenido,
+  // en el marco de ese diseño. Para los demas clientes demoDesign es siempre 'actual' y no entra aqui.
+  if (demoDesign !== 'actual') {
+    return (
+      <LangProvider lang={lang}>
+        <React.Suspense fallback={null}>
+          <DemoPortalShell
+            design={demoDesign}
+            lang={lang}
+            loginId={loginId}
+            unreadCount={clientUnreadCount}
+            onToggleMessages={() => {
+              setSupportOpen((prev) => {
+                trackClientUsage({ type: prev ? 'support_close' : 'support_open', label: 'Mensajes' });
+                return !prev;
+              });
+            }}
+            pdf={{
+              disabled: !overview || Boolean(initialPosition) || (!shouldUseModernReportPdf && pdfBusy),
+              busy: !shouldUseModernReportPdf && pdfBusy,
+              title: initialPosition ? t('El PDF estará disponible después del primer cierre mensual.') : undefined,
+              onDownload: () => {
+                trackClientUsage({ type: 'report_download_request', label: 'Descargar PDF' });
+                if (shouldUseModernReportPdf) {
+                  setReportDownloadSignal((value) => value + 1);
+                  return;
+                }
+                void downloadClientPdf();
+              }
+            }}
+            news={{
+              show: showNewsTour,
+              onOpen: () => {
+                setNewsTourOpen(true);
+                trackClientUsage({ type: 'news_tour', label: 'Ver novedades' });
+              }
+            }}
+            fiscal={{
+              show: hasNewReportFeatures(clientId) && Boolean(report),
+              open: fiscalOpen && Boolean(report),
+              onOpen: () => {
+                setFiscalOpen(true);
+                trackClientUsage({ type: 'fiscal_open', label: 'Información fiscal' });
+                void import('./services/commissionCloud').then(({ fetchClientCommissions }) => fetchClientCommissions(clientId)).then(setFiscalCommissions);
+              },
+              onClose: () => setFiscalOpen(false),
+              panel: report ? (
+                <AnnualReturnsPanel
+                  source={report}
+                  special={hasSpecialInvestments(clientId) ? sanitizeClientSpecialInvestments(overview?.specialInvestments) : []}
+                  commissions={fiscalCommissions}
+                  holderName={headerName}
+                  clientCode={loginId ?? clientId}
+                  clientId={clientId}
+                  onDownloaded={(details) => trackClientUsage({ type: 'annual_returns_download', label: details.filename, metadata: { year: details.year, mode: details.mode, method: details.method } })}
+                />
+              ) : null
+            }}
+            languageSwitch={languageEnabled ? <LanguageSwitch onSave={clientLanguage.save} onUseOnce={clientLanguage.useOnce} /> : null}
+            showFullscreen={hasNewReportFeatures(clientId)}
+            onLogout={() => {
+              void logoutClientPortal();
+            }}
+            kpiHint={kpiHint}
+            textSize={{
+              level: textSize.level,
+              onChange: (level) => {
+                textSize.setLevel(level);
+                trackClientUsage({ type: 'text_size', label: level });
+              },
+              zoomStyle: textSize.zoomStyle
+            }}
+            status={{ error, loaded, hasOverview: Boolean(overview) }}
+            newsTour={newsTourOpen && showNewsTour ? (
+              <React.Suspense fallback={null}>
+                <NewsTour onClose={closeNewsTour} onEvent={trackClientUsage} onShown={markNewsTourSeenForClient} />
+              </React.Suspense>
+            ) : null}
+            support={{
+              open: supportOpen,
+              messages: supportMessages,
+              text: supportText,
+              setText: setSupportText,
+              busy: supportBusy,
+              error: supportError,
+              onSend: () => {
+                void sendClientSupportMessage();
+              }
+            }}
+            content={initialPosition ? (
+              <InitialClientPositionView
+                clientCode={loginId ?? clientId}
+                position={initialPosition}
+              />
+            ) : clientReportData ? (
+              <ReportView
+                reportData={clientReportData}
+                downloadSignal={reportDownloadSignal}
+                generalReferenceMonthly={overview?.generalReferenceMonthly}
+                pendingCashMovements={pendingCashMovements}
+                specialInvestments={hasSpecialInvestments(clientId) ? sanitizeClientSpecialInvestments(overview?.specialInvestments) : []}
+                onDownloaded={trackClientPdfDownload}
+                analyticsEnabled={analyticsReady}
+                onAnalyticsEvent={trackClientUsage}
+              />
+            ) : null}
+            onOpenLegal={() => setLegalNoticeOpen(true)}
+            legalNotice={legalNoticeLoaded && legalNoticeOpen ? (
+              <LegalPrivacyNotice
+                required={legalNoticeRequired}
+                busy={legalNoticeBusy}
+                error={legalNoticeError}
+                onAccept={() => { void acceptLegalNotice(); }}
+                onClose={legalNoticeRequired ? undefined : () => setLegalNoticeOpen(false)}
+              />
+            ) : null}
+            languageGate={clientLanguage.needsChoice ? <LanguageGate onChoose={clientLanguage.save} /> : null}
+          />
+        </React.Suspense>
+      </LangProvider>
+    );
+  }
 
   return (
     <LangProvider lang={lang}>
