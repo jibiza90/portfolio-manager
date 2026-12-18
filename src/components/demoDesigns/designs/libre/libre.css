@@ -1,0 +1,215 @@
+/*
+  Diseño 5 · Libre: «Sala de lectura» (solo demo1).
+  Pensado sobre todo para leer con comodidad: letra Atkinson Hyperlegible Next (creada para baja vision),
+  cuerpo grande, mucho contraste, botones grandes y un indice de cuatro capitulos siempre a mano.
+  La linea fina bajo el saldo dibuja el patrimonio de cada cierre.
+*/
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap');
+
+html[data-cpd='libre'],
+.cpd-libre {
+  --cpd-bg: #f3f4f1;
+  --cpd-paper: #ffffff;
+  --cpd-paper-2: #eef1f4;
+  --cpd-ink: #14233a;
+  --cpd-ink-2: #2f3d52;
+  --cpd-muted: #4a5668;
+  --cpd-line: rgba(20, 35, 58, 0.14);
+  --cpd-line-strong: rgba(20, 35, 58, 0.34);
+  --cpd-accent: #2a5a8c;
+  --cpd-accent-ink: #224c78;
+  --cpd-accent-soft: rgba(42, 90, 140, 0.08);
+  --cpd-on-accent: #ffffff;
+  --cpd-up: #1e6b45;
+  --cpd-down: #9a3b31;
+  --cpd-up-fill: #4f9a72;
+  --cpd-down-fill: #cf968c;
+  --cpd-in: #2a5a8c;
+  --cpd-out: #9a5a2e;
+  --cpd-font: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --cpd-display: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --cpd-num-font: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --cpd-display-weight: 700;
+  --cpd-title-size: 28px;
+  --cpd-hero-size: clamp(30px, 9.6cqi, 76px);
+  --cpd-radius: 20px;
+  --cpd-radius-sm: 12px;
+  --cpd-panel-border: 1.5px solid rgba(20, 35, 58, 0.14);
+  --cpd-panel-radius: 22px;
+  --cpd-panel-pad: clamp(22px, 3.4cqi, 40px);
+  --cpd-gap: clamp(20px, 2.8cqi, 32px);
+  --cpd-focus: #c76a00;
+}
+
+.cpd-libre { font-size: 18.5px; line-height: 1.6; }
+
+.cpd-libre .cpd-masthead { border-bottom: 0; padding-bottom: 6px; }
+.cpd-libre .cpd-monogram { width: 62px; height: 62px; border: 0; background: var(--cpd-ink); color: #ffffff; font-size: 23px; font-weight: 700; letter-spacing: 0.02em; }
+.cpd-libre .cpd-kicker { color: var(--cpd-muted); font-size: 16px; }
+.cpd-libre .cpd-title { font-size: clamp(26px, 3.2cqi, 34px); font-weight: 700; letter-spacing: -0.01em; }
+.cpd-libre .cpd-date { font-size: 17px; }
+.cpd-libre .cpd-date time { font-weight: 700; }
+.cpd-libre .cpd-code { border-width: 1.5px; font-size: 16px; }
+
+.cpd-libre .cpd-switch { border-width: 1.5px; }
+.cpd-libre .cpd-switch button { min-height: 54px; font-size: 18px; }
+
+/* saldo: grande, solo, con la linea del patrimonio debajo */
+.cpd-libre .cpd-hero {
+  padding: clamp(24px, 4cqi, 48px);
+  border: var(--cpd-panel-border);
+  border-radius: var(--cpd-panel-radius);
+  background: var(--cpd-paper);
+}
+.cpd-libre .cpd-hero-label { color: var(--cpd-ink-2); font-size: 20px; font-weight: 600; }
+.cpd-libre .cpd-hero-amount { font-weight: 700; letter-spacing: -0.02em; }
+.cpd-libre .cpd-asterisk { width: 48px; height: 48px; border-width: 1.5px; }
+.cpd-libre .cpd-horizon { height: 64px; }
+.cpd-libre .cpd-hero-month { border-left: 1.5px solid var(--cpd-line); }
+.cpd-libre .cpd-hero-month .cpd-figure-label { font-size: 17px; }
+.cpd-libre .cpd-hero-month .cpd-figure-value { font-size: 32px; font-weight: 700; }
+
+/* indice de capitulos: siempre visible arriba en pantallas grandes */
+.cpd-libre .cpd-chapters {
+  position: sticky;
+  top: 10px;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1.5px solid var(--cpd-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 30px -18px rgba(20, 35, 58, 0.45);
+  backdrop-filter: blur(6px);
+}
+.cpd-libre .cpd-chapters button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cpd-ink);
+  font-size: 18px;
+  font-weight: 600;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+.cpd-libre .cpd-chapters button:hover { background: var(--cpd-paper-2); }
+.cpd-libre .cpd-chapters button[aria-current='true'] { background: var(--cpd-ink); color: #ffffff; }
+.cpd-libre .cpd-chapters-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cpd-libre .cpd-chapters-label { min-width: 0; overflow-wrap: anywhere; }
+
+.cpd-libre .cpd-group { counter-increment: cpd-chapter; }
+.cpd-libre .cpd-page { counter-reset: cpd-chapter; }
+.cpd-libre .cpd-chapter-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  font-size: clamp(28px, 3.4cqi, 38px);
+  letter-spacing: -0.01em;
+}
+.cpd-libre .cpd-chapter-title::before {
+  content: counter(cpd-chapter);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--cpd-accent);
+  color: #ffffff;
+  font-size: 22px;
+}
+
+.cpd-libre .cpd-section-title { font-weight: 700; letter-spacing: -0.005em; }
+.cpd-libre .cpd-eyebrow { color: var(--cpd-accent-ink); font-size: 16px; font-weight: 700; }
+.cpd-libre .cpd-section-text { color: var(--cpd-ink-2); }
+
+.cpd-libre .cpd-figure-label { color: var(--cpd-ink-2); font-size: 16.5px; font-weight: 500; }
+.cpd-libre .cpd-figure-value { font-size: clamp(24px, 2.5cqi, 30px); font-weight: 700; }
+
+.cpd-libre .cpd-pending { border-left: 6px solid var(--cpd-accent) !important; }
+.cpd-libre .cpd-pending-title { font-size: 22px; font-weight: 700; }
+.cpd-libre .cpd-pending-amount { font-size: 20px; font-weight: 700; }
+
+.cpd-libre .cpd-note { background: #f6f8fb; }
+.cpd-libre .cpd-note-title { font-size: 22px; font-weight: 700; }
+.cpd-libre .cpd-note-example { min-height: 52px; border-width: 1.5px; font-size: 18px; }
+
+.cpd-libre .cpd-capital-grid > .cpd-figure.is-total .cpd-figure-value { color: var(--cpd-accent-ink); }
+
+/* tablas grandes y espaciosas */
+.cpd-libre .cpd-table { font-size: 18px; }
+.cpd-libre .cpd-table th { color: var(--cpd-ink-2); font-size: 16px; font-weight: 700; }
+.cpd-libre .cpd-table td { padding: 16px 12px; }
+.cpd-libre .cpd-row-total td { background: var(--cpd-paper-2); font-weight: 700; }
+.cpd-libre .cpd-toggle { width: 48px; height: 48px; border-width: 1.5px; font-size: 26px; }
+.cpd-libre .cpd-tag { border-width: 1.5px; font-size: 15px; }
+.cpd-libre .cpd-detail-button { min-height: 48px; border-width: 1.5px; font-size: 17px; }
+.cpd-libre .cpd-hint-icon { width: 34px; height: 34px; border-width: 1.5px; }
+
+.cpd-libre .cpd-pills button { min-height: 52px; border-width: 1.5px; font-size: 18px; }
+.cpd-libre .cpd-field { font-size: 16.5px; }
+.cpd-libre .cpd-field select { min-height: 56px; border-width: 1.5px; font-size: 18.5px; }
+.cpd-libre .cpd-button { min-height: 52px; border-width: 1.5px; font-size: 18px; }
+.cpd-libre .cpd-receipt { min-height: 48px; font-size: 17px; }
+
+.cpd-libre .cpd-bar-value { font-size: 15px; font-weight: 700; }
+.cpd-libre .cpd-bar-label { font-size: 15px; }
+
+.cpd-libre .cpd-patrimony .pm-trend-line { stroke: var(--cpd-accent); stroke-width: 3px; }
+.cpd-libre .cpd-patrimony .pm-trend-summary strong { font-weight: 700; }
+
+.cpd-libre .cpd-waterfall-value { font-weight: 700; }
+.cpd-libre .cpd-waterfall-label { font-size: 18px; }
+.cpd-libre .cpd-formula { font-size: 20px; }
+
+.cpd-libre .cpd-explain-number { font-weight: 700; }
+.cpd-libre .cpd-explain-card h3 { font-size: 22px; font-weight: 700; }
+.cpd-libre .cpd-explain-track { height: 14px; }
+
+.cpd-libre .cpd-journey,
+.cpd-libre .cpd-special { padding: clamp(16px, 2.4cqi, 28px); border: var(--cpd-panel-border); border-radius: var(--cpd-panel-radius); background: var(--cpd-paper); }
+
+/* marco */
+.cpd-shell.cpd-libre { background: var(--cpd-bg); }
+.cpd-libre .cpd-shell-bar { border-bottom-width: 1.5px; }
+.cpd-libre .cpd-shell-title h1 { font-size: 26px; font-weight: 700; }
+.cpd-libre .cpd-shell-user { font-size: 16px; }
+.cpd-libre .cpd-shell-action { min-height: 52px; border-width: 1.5px; font-size: 17.5px; }
+.cpd-libre .cpd-shell-letter .tsc-bar { border-width: 1.5px; border-radius: 20px; }
+.cpd-libre .cpd-messages { border-width: 1.5px; font-size: 18px; }
+
+html[data-cpd='libre'] .report-pro-viewport-tooltip { font-size: 16px; }
+
+/* movil y tableta pequeña: el indice queda arriba en dos filas, sin quedarse fijo */
+@container cpd (max-width: 720px) {
+  .cpd-libre .cpd-chapters { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 22px; }
+  .cpd-libre .cpd-chapters button { justify-content: flex-start; border-radius: 16px; font-size: 17px; }
+  .cpd-libre .cpd-hero-month { border-left: 0; border-top: 1.5px solid var(--cpd-line); }
+  .cpd-libre .cpd-hero-month .cpd-figure-value { font-size: 26px; }
+  .cpd-libre .cpd-chapter-title { font-size: 28px; }
+  .cpd-libre .cpd-chapter-title::before { width: 40px; height: 40px; font-size: 19px; }
+}
+
+@container cpd (max-width: 440px) {
+  .cpd-libre .cpd-chapters { grid-template-columns: minmax(0, 1fr); }
+  .cpd-libre .cpd-chapters button { min-height: 50px; }
+}
