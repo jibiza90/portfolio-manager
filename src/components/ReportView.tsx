@@ -18,8 +18,13 @@ import { getCapitalPendingToRecover } from '../utils/commissions';
 import type { Movement } from '../types';
 import './WideReportPage.css';
 import { formatPercentValue, esNumberFormat, NUMBER_LOCALE, withGrouping } from '../utils/format';
+import { usePortalDesign } from './demoDesigns/portalDesigns';
+import { PortalShellContext } from './demoDesigns/portalShell';
+import type { PortalDesignModel } from './demoDesigns/portalModel';
 
 const MovementReceiptDialog = React.lazy(() => import('./MovementReceipt').then((module) => ({ default: module.MovementReceiptDialog })));
+// demo1: diseños nuevos del area de cliente y su selector (se cargan solo en demo1, con sus estilos y letras).
+const LuzPortal = React.lazy(() => import('./demoDesigns/luz/LuzPortal'));
 
 
 interface ReportViewProps {
@@ -326,6 +331,12 @@ export const ReportView: React.FC<ReportViewProps> = ({
     onAnalyticsEvent?.({ type: 'account_view', label: view === 'normal' ? 'Mi cuenta' : 'Operaciones puntuales' });
   };
   const [report, setReport] = useState<ReportData | null>(reportData ?? null);
+  // demo1 en castellano, dentro de su area de cliente: diseño elegido arriba de la pagina.
+  // Para el resto de clientes, en catalan y en la vista del administrador es siempre 'actual'.
+  const insidePortalShell = React.useContext(PortalShellContext) !== null;
+  const portalDesign = usePortalDesign(insidePortalShell && report?.clientId === DEMO_CLIENT_ID && lang === 'es');
+  // Cambia cada vez que un diseño de demo1 termina de cargarse, para volver a enganchar globos y estadisticas.
+  const [portalDesignMount, setPortalDesignMount] = useState(0);
   const [loading, setLoading] = useState(!reportData);
   const [expired, setExpired] = useState(false);
   const [viewportTooltip, setViewportTooltip] = useState<ViewportTooltipState | null>(null);
@@ -531,7 +542,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
       document.removeEventListener('pointerdown', onDocumentPointerDown, true);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [report?.clientId, report?.createdAt]);
+  }, [report?.clientId, report?.createdAt, portalDesign, portalDesignMount]);
 
   useEffect(() => {
     if (chartView === 'general' && generalReferenceMonthly.length === 0) {
@@ -678,7 +689,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
     if (!analyticsEnabled || !onAnalyticsEvent || !reportRef.current) return undefined;
     const root = reportRef.current;
     const sections = Array.from(root.querySelectorAll<HTMLElement>(
-      '.report-pro-executive, .report-pro-kpis, .report-pro-note, .report-pro-capital-panel, .report-pro-demo-control-panel, .report-pro-panel, .report-pro-waterfall-panel'
+      '.report-pro-executive, .report-pro-kpis, .report-pro-note, .report-pro-capital-panel, .report-pro-demo-control-panel, .report-pro-panel, .report-pro-waterfall-panel, [data-analytics-section]'
     ));
     const visibleSections = new Map<HTMLElement, {
       ratio: number;
@@ -688,6 +699,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
     }>();
 
     const getSectionLabel = (section: HTMLElement) => {
+      if (section.dataset.analyticsSection) return section.dataset.analyticsSection;
       if (section.classList.contains('report-pro-executive')) return 'Resumen principal';
       if (section.classList.contains('report-pro-kpis')) return 'Indicadores acumulados';
       if (section.classList.contains('report-pro-note')) return 'Explicación de rentabilidad';
@@ -787,7 +799,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
       tick();
       flushCurrentSection();
     };
-  }, [analyticsEnabled, isPatrimonyExpanded, onAnalyticsEvent, report?.clientId]);
+  }, [analyticsEnabled, isPatrimonyExpanded, onAnalyticsEvent, report?.clientId, portalDesign, portalDesignMount]);
 
   useEffect(() => {
     if (!analyticsEnabled || !onAnalyticsEvent || !chartVisibilityRef.current || isPatrimonyExpanded) return undefined;
@@ -834,7 +846,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
       tick();
       flush();
     };
-  }, [analyticsEnabled, chartView, isPatrimonyExpanded, onAnalyticsEvent]);
+  }, [analyticsEnabled, chartView, isPatrimonyExpanded, onAnalyticsEvent, portalDesign, portalDesignMount]);
 
   useEffect(() => {
     if (!analyticsEnabled || !onAnalyticsEvent || !isPatrimonyExpanded) return undefined;
@@ -1226,6 +1238,8 @@ export const ReportView: React.FC<ReportViewProps> = ({
   const periodDecrements = periodMovements
     .filter((movement) => movement.type === 'decrement')
     .reduce((sum, movement) => sum + (movement.amount ?? 0), 0);
+  // Capital neto del periodo (lo usan la pantalla actual y los diseños de demo1).
+  const periodNetCapital = periodIncrements - periodDecrements;
   const periodProfit = effectiveMonthlyWithData.reduce((sum, month) => sum + (month.profit ?? 0), 0);
   const firstMonth = effectiveMonthlyWithData[0];
   const lastMonth = effectiveMonthlyWithData[effectiveMonthlyWithData.length - 1];
@@ -1367,7 +1381,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
     && (previousTotalReturn === null || Math.abs(previousTotalReturn - demoTotalReturn) >= 0.01);
   const explainGainPer100 = demoTotalReturn !== null ? Math.round(demoTotalReturn) : 0;
   const formatWholeEuro = (value: number) => `${Math.round(value).toLocaleString(NUMBER_LOCALE, withGrouping())} €`;
-  const monthlyClosingRows = closingSourceMonths.map((month) => {
+  const buildClosingRow = (month: (typeof monthlyWithData)[number]) => {
     const monthKey = reportMonthToKey(month.month);
     const historyIndex = monthlyWithData.findIndex((item) => reportMonthToKey(item.month) === monthKey);
     const previousBalance = historyIndex > 0 ? monthlyWithData[historyIndex - 1].endBalance : undefined;
@@ -1394,7 +1408,8 @@ export const ReportView: React.FC<ReportViewProps> = ({
       balance,
       breakdown: tableContributionByMonth.get(monthKey)
     };
-  });
+  };
+  const monthlyClosingRows = closingSourceMonths.map(buildClosingRow);
   const visibleYearCounts = monthlyClosingRows.reduce<Map<string, number>>((counts, row) => {
     counts.set(row.year, (counts.get(row.year) ?? 0) + 1);
     return counts;
@@ -1562,11 +1577,17 @@ export const ReportView: React.FC<ReportViewProps> = ({
     const margin = 20;
     const detailRect = element.getBoundingClientRect();
     const viewportBottom = window.innerHeight - margin;
-    const delta = detailRect.bottom > viewportBottom
+    let delta = detailRect.bottom > viewportBottom
       ? detailRect.bottom - viewportBottom
       : detailRect.top < margin
         ? detailRect.top - margin
         : 0;
+    if (insidePortalShell) {
+      // Diseño Luz: el mes que se acaba de abrir se queda a la vista, debajo del boton de volver.
+      const barHeight = element.closest('.lz-room')?.querySelector('.lz-back')?.getBoundingClientRect().height ?? 0;
+      const rowTop = (element.previousElementSibling ?? element).getBoundingClientRect().top - barHeight - margin;
+      delta = Math.min(delta, rowTop);
+    }
     animateScroll(window.scrollY, Math.max(0, window.scrollY + delta), (value) => {
       window.scrollTo(0, value);
     });
@@ -1648,15 +1669,12 @@ export const ReportView: React.FC<ReportViewProps> = ({
       </div>
     </div>
   );
-  const renderMonthlyBreakdownRow = (
+  // Cifras del detalle de un mes. Es la unica cuenta del detalle: la usan la pantalla actual y los diseños de demo1.
+  const getMonthBreakdownDetail = (
     month: (typeof monthlyWithData)[number],
-    breakdown: NonNullable<ReportData['contributionBreakdowns']>[number],
-    colSpan: number,
-    source: 'benefits' | 'monthly'
+    breakdown: NonNullable<ReportData['contributionBreakdowns']>[number]
   ) => {
     const monthKey = reportMonthToKey(month.month);
-    if (!expandedContributionMonths[detailExpansionKey(source, monthKey)]) return null;
-
     const visibleInitialPct = getVisibleMonthReturnPct(monthKey, breakdown.initialReturnPct * 100);
     const visibleInitialProfit = breakdown.initialCapital * (visibleInitialPct / 100);
     const withdrawals = breakdown.withdrawals ?? [];
@@ -1667,6 +1685,26 @@ export const ReportView: React.FC<ReportViewProps> = ({
       visibleInitialProfit +
       breakdown.contributions.reduce((sum, contribution) => sum + contribution.profit, 0) +
       withdrawals.reduce((sum, withdrawal) => sum + withdrawal.profit, 0);
+    return { visibleInitialPct, visibleInitialProfit, withdrawals, openingCapital, totalContributions, totalWithdrawals, explainedTotalProfit };
+  };
+  const renderMonthlyBreakdownRow = (
+    month: (typeof monthlyWithData)[number],
+    breakdown: NonNullable<ReportData['contributionBreakdowns']>[number],
+    colSpan: number,
+    source: 'benefits' | 'monthly'
+  ) => {
+    const monthKey = reportMonthToKey(month.month);
+    if (!expandedContributionMonths[detailExpansionKey(source, monthKey)]) return null;
+
+    const {
+      visibleInitialPct,
+      visibleInitialProfit,
+      withdrawals,
+      openingCapital,
+      totalContributions,
+      totalWithdrawals,
+      explainedTotalProfit
+    } = getMonthBreakdownDetail(month, breakdown);
 
     return (
       <tr id={`report-month-detail-${source}-${monthKey}`} className="report-pro-expanded-row">
@@ -2464,6 +2502,38 @@ export const ReportView: React.FC<ReportViewProps> = ({
     : null;
 
 
+  // Etiqueta de movimiento y total del año de cada fila de cierres (la usan la pantalla actual y los diseños de demo1).
+  const getClosingRowExtras = (index: number) => {
+    const row = monthlyClosingRows[index];
+    const movementTag = monthlyMovementType(row.monthKey);
+    const nextRow = monthlyClosingRows[index + 1];
+    const isYearEnd = !nextRow || nextRow.year !== row.year;
+    const yearSummary = isYearEnd ? closingYearSummary(row.year) : null;
+    return { movementTag, yearSummary };
+  };
+  // Rentabilidad y totales de cada fila de beneficios (misma cuenta para la pantalla actual y los diseños de demo1).
+  const getBenefitRowExtras = (row: (typeof benefitRows)[number]) => {
+    const breakdown = tableContributionByMonth.get(row.monthKey);
+    const returnPct = getDisplayedMonthReturnPct(row.month);
+    const showRangeTotal = benefitsIsRange && row.isLast;
+    const totalMonths = showRangeTotal ? benefitsMonths : row.yearMonths;
+    const totalProfit = sumProfits(totalMonths);
+    const totalReturn = compoundReturn(totalMonths);
+    return { breakdown, returnPct, showRangeTotal, totalProfit, totalReturn };
+  };
+  // Totales por año o periodo de la tabla de movimientos (misma cuenta para la pantalla actual y los diseños de demo1).
+  const getMovementRowExtras = (i: number) => {
+    const mov = tableMovementRows[i];
+    const nextMovement = tableMovementRows[i + 1];
+    const movementYear = mov.iso.slice(0, 4);
+    const closesYear = isDemoClosingLayout && !movementsIsRange && (!nextMovement || nextMovement.iso.slice(0, 4) !== movementYear);
+    const closesRange = isDemoClosingLayout && movementsIsRange && !nextMovement;
+    const totalRows = closesRange ? tableMovementRows : closesYear ? tableMovementRows.filter((row) => row.iso.startsWith(`${movementYear}-`)) : [];
+    const totalIn = totalRows.filter((row) => row.type === 'increment').reduce((sum, row) => sum + (row.amount ?? 0), 0);
+    const totalOut = totalRows.filter((row) => row.type !== 'increment').reduce((sum, row) => sum + (row.amount ?? 0), 0);
+    return { closesYear, closesRange, movementYear, totalIn, totalOut };
+  };
+
   const closingPanel = (
     <section className={`report-pro-panel report-pro-closing-panel${isDemoClosingLayout ? ' is-demo-closing' : ''}`} data-tour="historial">
       <div className="report-pro-panel-head">
@@ -2510,10 +2580,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
             {monthlyClosingRows.map((row, index) => {
               const expansionKey = detailExpansionKey('monthly', row.monthKey);
               const expanded = !!expandedContributionMonths[expansionKey];
-              const movementTag = monthlyMovementType(row.monthKey);
-              const nextRow = monthlyClosingRows[index + 1];
-              const isYearEnd = !nextRow || nextRow.year !== row.year;
-              const yearSummary = isYearEnd ? closingYearSummary(row.year) : null;
+              const { movementTag, yearSummary } = getClosingRowExtras(index);
 
               return (
                 <React.Fragment key={row.monthKey}>
@@ -2591,8 +2658,254 @@ export const ReportView: React.FC<ReportViewProps> = ({
     </section>
   );
 
+  // Ventana del justificante y aviso del nuevo calculo: los mismos en la pantalla actual y en los diseños de demo1.
+  const receiptDialog = receiptMovement && hasNewReportFeatures(report.clientId) ? (
+          <React.Suspense fallback={null}>
+            <MovementReceiptDialog
+              clientId={report.clientId}
+              holderName={report.clientName || report.clientCode}
+              clientCode={report.clientCode || report.clientId}
+              movements={allVisibleCapitalMovements}
+              movement={receiptMovement}
+              knownCommissions={knownCommissions}
+              onClose={() => setReceiptMovement(null)}
+              onDownloaded={(details) => onAnalyticsEvent?.({ type: 'movement_receipt_download', label: details.filename, metadata: { format: details.format } })}
+            />
+          </React.Suspense>
+        ) : null;
+  const totalReturnNotice = totalReturnNoticeOpen && typeof document !== 'undefined' ? createPortal(
+          <div className="report-pro-notice-overlay" role="dialog" aria-modal="true" aria-label={t('Nuevo cálculo de la rentabilidad total')} onClick={(event) => { if (event.target === event.currentTarget) setTotalReturnNoticeOpen(false); }}>
+            <div className="report-pro-notice">
+              <h3>{t('¿Por qué ha cambiado tu rentabilidad total?')}</h3>
+              <p>{previousTotalReturn !== null
+                ? <>{t('Antes se calculaba sobre el dinero que tenías dentro (lo aportado menos lo retirado). Como habías retirado parte, salía más alta:')} <b>{formatSignedPercent(previousTotalReturn)}</b>.</>
+                : <>{t('Antes no se podía calcular, porque habías retirado todo lo que aportaste.')}</>}</p>
+              <p>{t('Ahora se calcula sobre todo lo que has aportado:')} <b>{demoTotalReturn !== null ? formatSignedPercent(demoTotalReturn) : ''}</b>.</p>
+              <p className="report-pro-notice-key">{t('Tu dinero y tu beneficio no cambian: sigues teniendo')} <b>{formatCurrency(report.beneficioTotal)}</b> {t('de beneficio.')}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setTotalReturnNoticeOpen(false);
+                  setTotalReturnNoticeSeen(true);
+                  try { window.localStorage.setItem('jigsa-total-return-notice', '1'); } catch { /* sin almacenamiento */ }
+                  onAnalyticsEvent?.({ type: 'total_return_notice', label: 'Entendido' });
+                }}
+              >
+                {t('Entendido')}
+              </button>
+            </div>
+          </div>,
+          document.body
+        ) : null;
+
+  // demo1: diseño nuevo elegido. Recibe exactamente lo que ya ha calculado esta pagina.
+  const isPortalDesignActive = report.clientId === DEMO_CLIENT_ID && portalDesign !== 'actual';
+  const buildPortalDesignModel = (): PortalDesignModel => ({
+    report,
+    fmt: {
+      currency: formatCurrency,
+      signedCurrency: formatSignedCurrency,
+      signedPercent: formatSignedPercent,
+      percent: formatPercentValue,
+      wholeEuro: formatWholeEuro,
+      shortDate: getShortDateLabel,
+      month: (label) => formatMonth(label, lang),
+      chartMonth: (label) => formatChartMonth(label, lang),
+      monthRange: (from, to) => formatMonthRange(from, to, lang),
+      monthKey: monthKeyLabel
+    },
+    track: (type, label, metadata) => onAnalyticsEvent?.({ type, label, metadata }),
+    tooltip: { show: showViewportTooltip, hide: hideViewportTooltip },
+    header: { dateLabel: formatLongDate(new Date(), lang), clientCode: report.clientCode, clientName: report.clientName },
+    account: {
+      hasSpecial: specialInvestments.length > 0,
+      view: accountView,
+      choose: chooseAccountView,
+      specialPanel: (
+        <SpecialInvestmentsPanel
+          clientId={report.clientId}
+          holderName={report.clientName || report.clientCode}
+          clientCode={report.clientCode || report.clientId}
+          investments={specialInvestments}
+          onEvent={(event) => onAnalyticsEvent?.(event)}
+        />
+      )
+    },
+    summary: {
+      balance: visibleBalance,
+      pendingRows: pendingMovementRows,
+      pendingBalanceTooltip: pendingBalanceTooltipContent,
+      latestMonthLabel,
+      latestPublishedCloseLabel,
+      lastMonthReturn: report.rentabilidadUltimoMes,
+      lastMonthProfit: report.beneficioUltimoMes
+    },
+    capital: {
+      increments: visibleIncrements,
+      decrements: visibleDecrements,
+      netCapital: accumulatedNetCapital,
+      profit: report.beneficioTotal,
+      twrPct: (report.twrYtd ?? 0) * 100,
+      totalReturn: demoTotalReturn,
+      showNewCalculation: totalReturnChanged && !totalReturnNoticeSeen,
+      openNewCalculation: () => setTotalReturnNoticeOpen(true),
+      firstRegisteredDateLabel,
+      contributionMovements: visibleContributionMovements,
+      withdrawalMovements: visibleWithdrawalMovements
+    },
+    note: { exampleTooltip: returnExampleTooltipContent },
+    closing: {
+      years: closingYears,
+      selectedYear: selectedClosingYear,
+      chooseYear: (year) => {
+        setClosingYear(year);
+        onAnalyticsEvent?.({ type: 'closing_year', label: year });
+      },
+      rows: monthlyClosingRows,
+      extras: getClosingRowExtras
+    },
+    months: monthlyWithData.map(buildClosingRow),
+    detail: {
+      isOpen: (source, monthKey) => !!expandedContributionMonths[detailExpansionKey(source, monthKey)],
+      toggle: toggleMonthlyBreakdown,
+      get: getMonthBreakdownDetail
+    },
+    period: {
+      preset: periodPreset,
+      setPreset: (value) => {
+        onAnalyticsEvent?.({ type: 'period_change', label: value, metadata: { previous: periodPreset } });
+        setPeriodPreset(value);
+      },
+      start: periodStartMonth,
+      setStart: (value) => {
+        onAnalyticsEvent?.({ type: 'period_custom_change', label: 'Desde', metadata: { value } });
+        setPeriodStartMonth(value);
+      },
+      end: periodEndMonth,
+      setEnd: (value) => {
+        onAnalyticsEvent?.({ type: 'period_custom_change', label: 'Hasta', metadata: { value } });
+        setPeriodEndMonth(value);
+      },
+      options: periodOptions,
+      startBalance: periodStartBalance,
+      endBalance: periodEndBalance,
+      profit: periodProfit,
+      returnPct: periodReturnPct,
+      increments: periodIncrements,
+      decrements: periodDecrements,
+      netCapital: periodNetCapital
+    },
+    chart: {
+      view: chartView,
+      setView: (nextView) => {
+        onAnalyticsEvent?.({ type: 'chart_change', label: nextView, metadata: { previous: chartView } });
+        setChartView(nextView);
+      },
+      hasGeneral: hasGeneralReference,
+      title: chartTitle,
+      subtitle: chartSubtitle,
+      months: chartMonthlyData,
+      value: getChartValue,
+      formatValue: formatChartValue,
+      formatTooltip: formatChartTooltipValue,
+      hasNegative: hasNegativeMonth,
+      maxAbs: maxMonthPct,
+      showTooltip: showMonthlyChartTooltip,
+      trackPoint: (month, value) => trackChartPoint(chartView, month, value),
+      visibilityRef: chartVisibilityRef
+    },
+    benefits: {
+      selection: benefitsSelection,
+      choose: (option) => {
+        setBenefitsSelection(option);
+        onAnalyticsEvent?.({ type: 'benefits_period', label: option });
+      },
+      years: closingYears,
+      year: benefitsYear,
+      isRange: benefitsIsRange,
+      fromKey: benefitsFromKey,
+      toKey: benefitsToKey,
+      setFrom: setBenefitsFrom,
+      setTo: setBenefitsTo,
+      monthOptions: periodOptions,
+      rows: benefitRows,
+      months: benefitsMonths,
+      maxProfit: benefitsMaxProfit,
+      extras: getBenefitRowExtras,
+      hasBreakdowns: hasVisibleMonthlyBreakdowns
+    },
+    patrimony: {
+      points: patrimonyTrendPoints,
+      onHover: (label) => onAnalyticsEvent?.({ type: 'patrimony_trend_hover', label }),
+      openExpanded: () => {
+        onAnalyticsEvent?.({ type: 'chart_expand_request', label: 'Evolución patrimonio' });
+        setExpandedStartMonth(rangeStart);
+        setExpandedEndMonth(rangeEnd);
+        setIsPatrimonyExpanded(true);
+      },
+      legacyChart: () => renderPatrimonyChart(false)
+    },
+    movements: {
+      count: allMovementRows.length,
+      years: movementYears,
+      selection: movementsSelection,
+      choose: (option) => {
+        setMovementsSelection(option);
+        onAnalyticsEvent?.({ type: 'movements_period', label: option });
+      },
+      year: movementsYear,
+      isRange: movementsIsRange,
+      monthKeys: movementMonthKeys,
+      fromKey: movementsFromKey,
+      toKey: movementsToKey,
+      setFrom: setMovementsFrom,
+      setTo: setMovementsTo,
+      type: movementsType,
+      setType: (value) => {
+        setMovementsType(value);
+        onAnalyticsEvent?.({ type: 'movements_type', label: value });
+      },
+      rows: tableMovementRows,
+      rangeStart: movementsRangeStart,
+      rangeEnd: movementsRangeEnd,
+      extras: getMovementRowExtras,
+      openReceipt: (row) => {
+        const isIncrement = row.type === 'increment';
+        setReceiptMovement({ iso: row.iso, type: isIncrement ? 'increment' : 'decrement', amount: row.amount ?? 0 });
+        onAnalyticsEvent?.({ type: 'movement_receipt_open', label: `${row.type} ${row.iso}` });
+      }
+    },
+    journey: report.showContributionJourney ? (
+      <ContributionJourneyModule
+        report={report}
+        pendingCashMovements={visiblePendingCashMovements}
+        onAnalyticsEvent={onAnalyticsEvent}
+      />
+    ) : null,
+    waterfall: {
+      increments: visibleIncrements,
+      decrements: visibleDecrements,
+      profit: report.beneficioTotal,
+      balance: visibleBalance,
+      height: waterfallHeight,
+      ok: waterfallFormulaOk
+    },
+    explain: {
+      show: isDemoClosingLayout && visibleIncrements > 0,
+      investedPer100: explainInvestedPer100,
+      invested: explainInvested,
+      gainPer100: explainGainPer100,
+      totalReturn: demoTotalReturn,
+      pendingIncrements,
+      incrementsAtClose: report.incrementos,
+      increments: visibleIncrements,
+      decrements: visibleDecrements,
+      profit: report.beneficioTotal
+    }
+  });
+
   return (
-    <div className={`informes-container informes-pro-page fade-in report-pro-page-demo${isWideReportPage ? ' report-pro-page-wide' : ''}`}>
+    <div className={isPortalDesignActive ? 'lz-host' : `informes-container informes-pro-page fade-in report-pro-page-demo${isWideReportPage ? ' report-pro-page-wide' : ''}`}>
       {viewportTooltip ? (
         <ViewportTooltip
           tooltip={viewportTooltip}
@@ -2601,6 +2914,15 @@ export const ReportView: React.FC<ReportViewProps> = ({
         />
       ) : null}
       {expandedPatrimonyOverlay}
+      {isPortalDesignActive ? (
+        <>
+          <React.Suspense fallback={<div className="lz-loading" role="status" aria-label={t('Cargando informe...')} />}>
+            <LuzPortal model={buildPortalDesignModel()} rootRef={reportRef} onMounted={() => setPortalDesignMount((value) => value + 1)} />
+          </React.Suspense>
+          {receiptDialog}
+          {totalReturnNotice}
+        </>
+      ) : (
       <article className={`informe-preview glass-card report-pro-sheet report-pro-demo-sheet${isWideReportPage ? ' report-pro-wide-sheet' : ''}`} ref={reportRef}>
         <header className="report-pro-header">
           <div>
@@ -2845,7 +3167,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                 <span>{t('Capital retirado del periodo')}</span><strong>{formatCurrency(periodDecrements)}</strong>
               </div>
               <div className="report-pro-info-card" tabIndex={0} data-tooltip={t('Capital aportado menos capital retirado dentro del periodo seleccionado.')}>
-                <span>{t('Capital neto del periodo')}</span><strong>{formatCurrency(periodIncrements - periodDecrements)}</strong>
+                <span>{t('Capital neto del periodo')}</span><strong>{formatCurrency(periodNetCapital)}</strong>
               </div>
             </div>
         </section>
@@ -3099,12 +3421,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                 </thead>
                 <tbody>
                   {benefitRows.map((row) => {
-                    const breakdown = tableContributionByMonth.get(row.monthKey);
-                    const returnPct = getDisplayedMonthReturnPct(row.month);
-                    const showRangeTotal = benefitsIsRange && row.isLast;
-                    const totalMonths = showRangeTotal ? benefitsMonths : row.yearMonths;
-                    const totalProfit = sumProfits(totalMonths);
-                    const totalReturn = compoundReturn(totalMonths);
+                    const { breakdown, returnPct, showRangeTotal, totalProfit, totalReturn } = getBenefitRowExtras(row);
                     return (
                       <React.Fragment key={`${row.month.month}-benefit`}>
                         <tr>
@@ -3314,13 +3631,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                   {tableMovementRows.map((mov, i) => {
                     const [yy, mm, dd] = mov.iso.split('-');
                     const isIncrement = mov.type === 'increment';
-                    const nextMovement = tableMovementRows[i + 1];
-                    const movementYear = mov.iso.slice(0, 4);
-                    const closesYear = isDemoClosingLayout && !movementsIsRange && (!nextMovement || nextMovement.iso.slice(0, 4) !== movementYear);
-                    const closesRange = isDemoClosingLayout && movementsIsRange && !nextMovement;
-                    const totalRows = closesRange ? tableMovementRows : closesYear ? tableMovementRows.filter((row) => row.iso.startsWith(`${movementYear}-`)) : [];
-                    const totalIn = totalRows.filter((row) => row.type === 'increment').reduce((sum, row) => sum + (row.amount ?? 0), 0);
-                    const totalOut = totalRows.filter((row) => row.type !== 'increment').reduce((sum, row) => sum + (row.amount ?? 0), 0);
+                    const { closesYear, closesRange, movementYear, totalIn, totalOut } = getMovementRowExtras(i);
                     return (
                       <React.Fragment key={`${mov.iso}-${i}`}>
                       <tr>
@@ -3375,20 +3686,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
           </section>
         )}
 
-        {receiptMovement && hasNewReportFeatures(report.clientId) ? (
-          <React.Suspense fallback={null}>
-            <MovementReceiptDialog
-              clientId={report.clientId}
-              holderName={report.clientName || report.clientCode}
-              clientCode={report.clientCode || report.clientId}
-              movements={allVisibleCapitalMovements}
-              movement={receiptMovement}
-              knownCommissions={knownCommissions}
-              onClose={() => setReceiptMovement(null)}
-              onDownloaded={(details) => onAnalyticsEvent?.({ type: 'movement_receipt_download', label: details.filename, metadata: { format: details.format } })}
-            />
-          </React.Suspense>
-        ) : null}
+        {receiptDialog}
 
         {report.showContributionJourney ? (
           <ContributionJourneyModule
@@ -3473,32 +3771,10 @@ export const ReportView: React.FC<ReportViewProps> = ({
         </>
         )}
 
-        {totalReturnNoticeOpen && typeof document !== 'undefined' ? createPortal(
-          <div className="report-pro-notice-overlay" role="dialog" aria-modal="true" aria-label={t('Nuevo cálculo de la rentabilidad total')} onClick={(event) => { if (event.target === event.currentTarget) setTotalReturnNoticeOpen(false); }}>
-            <div className="report-pro-notice">
-              <h3>{t('¿Por qué ha cambiado tu rentabilidad total?')}</h3>
-              <p>{previousTotalReturn !== null
-                ? <>{t('Antes se calculaba sobre el dinero que tenías dentro (lo aportado menos lo retirado). Como habías retirado parte, salía más alta:')} <b>{formatSignedPercent(previousTotalReturn)}</b>.</>
-                : <>{t('Antes no se podía calcular, porque habías retirado todo lo que aportaste.')}</>}</p>
-              <p>{t('Ahora se calcula sobre todo lo que has aportado:')} <b>{demoTotalReturn !== null ? formatSignedPercent(demoTotalReturn) : ''}</b>.</p>
-              <p className="report-pro-notice-key">{t('Tu dinero y tu beneficio no cambian: sigues teniendo')} <b>{formatCurrency(report.beneficioTotal)}</b> {t('de beneficio.')}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setTotalReturnNoticeOpen(false);
-                  setTotalReturnNoticeSeen(true);
-                  try { window.localStorage.setItem('jigsa-total-return-notice', '1'); } catch { /* sin almacenamiento */ }
-                  onAnalyticsEvent?.({ type: 'total_return_notice', label: 'Entendido' });
-                }}
-              >
-                {t('Entendido')}
-              </button>
-            </div>
-          </div>,
-          document.body
-        ) : null}
+        {totalReturnNotice}
 
       </article>
+      )}
     </div>
   );
 };

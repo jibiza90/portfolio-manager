@@ -1,0 +1,24 @@
+.design-switch {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 0 14px;
+}
+
+.design-switch button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #b9c5cc;
+  border-radius: 4px;
+  background: #fff;
+  color: #10273a;
+  font: 600 15px/1.2 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.design-switch button[aria-pressed='true'] {
+  border-color: #17468f;
+  background: #17468f;
+  color: #fff;
+}
